@@ -1,6 +1,6 @@
 {
   "name": "signalk-home-assistant",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A Home Assistant shortcut in the Signal K Webapps menu",
   "main": "index.js",
   "keywords": [
@@ -16,7 +16,14 @@
   "signalk-plugin-enabled-by-default": true,
   "signalk": {
     "displayName": "Home Assistant",
-    "appIcon": "./icon.png"
+    "appIcon": "./icon.png",
+    "recommends": [
+      "signalk-alert-center"
+    ],
+    "screenshots": [
+      "./screenshots/1_open.jpg",
+      "./screenshots/2_not_responding.jpg"
+    ]
   },
   "files": [
     "index.js",
@@ -24,7 +31,8 @@
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
-    "NOTICE"
+    "NOTICE",
+    "screenshots/"
   ],
   "engines": {
     "node": ">=18"

@@ -1,0 +1,14 @@
+# Signal K plugin CI, the shared reusable workflow from signalk-server. The
+# plugin registry reads its result.
+name: SignalK Plugin CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  plugin-ci:
+    uses: SignalK/signalk-server/.github/workflows/plugin-ci.yml@master

@@ -57,6 +57,16 @@ again. Off by default.
 It notices that Home Assistant is down, not that one of its sensors is, and it
 cannot warn you when the Signal K computer itself is down.
 
+### Get the warning on your phone
+
+The warning is an ordinary Signal K notification: on its own it only shows inside
+Signal K and the apps that read it. To receive it on your phone, install a plugin
+that forwards notifications. It was tested with
+[Alert Center](https://github.com/arodus/signalk-alert-center)
+(`signalk-alert-center`) and Telegram; Alert Center can also deliver to ntfy,
+Discord, Pushover and PagerDuty. It is a separate project, and the shortcut and
+the watchdog work without it.
+
 ## What it does not do
 
 It does not embed Home Assistant inside Signal K, exchange any data with it or log you

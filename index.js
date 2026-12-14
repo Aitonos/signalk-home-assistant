@@ -63,7 +63,7 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
         type: 'boolean',
         title: 'Warn if Home Assistant stops responding',
         description:
-          'The Signal K server checks Home Assistant and raises a Signal K warning after two failed checks in a row. In this check {host} means the server itself.',
+          'The Signal K server checks Home Assistant and raises a Signal K warning after two failed checks in a row. In this check {host} means the server itself. To get the warning on your phone, use a plugin that forwards notifications, such as Alert Center.',
         default: false
       },
       watchdogMinutes: {

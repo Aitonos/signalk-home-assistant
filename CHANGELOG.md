@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 - 2026-12-14
+
+- Recommends **Alert Center**, to get the watchdog warning on your phone, and
+  says so in the README and in the settings.
+- Screenshots in the App Store.
+
 ## 0.2.0 - 2026-12-14
 
 - Optional watchdog: a Signal K warning when Home Assistant stops responding,
