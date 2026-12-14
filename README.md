@@ -3,6 +3,24 @@
 Adds **Home Assistant** to the Signal K **Webapps** menu. Tap it and Home
 Assistant opens. That is all it does.
 
+## What you need
+
+- A **Signal K server**.
+- **Home Assistant already installed and running**, reachable from the phone,
+  tablet or computer you browse with. This plugin does not install it. Any
+  [installation type](https://www.home-assistant.io/installation/) works, on the
+  same computer as Signal K or on another one.
+- A Home Assistant user, to log in.
+
+**Docker is only needed if you run Home Assistant as a container**, which is the
+usual way to put it on the same computer as Signal K. Home Assistant Operating
+System is a whole operating system, so it needs a machine of its own.
+
+Optional: to see your boat data inside Home Assistant you also need something
+that brings it there, such as the
+[Signal K integration for Home Assistant](https://github.com/msallin/signalk-ha).
+It is a separate project; this shortcut does not move any data.
+
 ## Use
 
 Install the plugin and restart Signal K. It is enabled by default.
