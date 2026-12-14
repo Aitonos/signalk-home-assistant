@@ -1,0 +1,47 @@
+# Home Assistant shortcut for Signal K
+
+Adds **Home Assistant** to the Signal K **Webapps** menu. Tap it and Home
+Assistant opens. That is all it does.
+
+## Use
+
+Install the plugin and restart Signal K. It is enabled by default.
+
+To open one dashboard instead of the home page, fill in **Page to open** in
+*Server → Plugin Config → Home Assistant shortcut*: go to the dashboard in Home
+Assistant and copy what comes after the port in the address bar, for example
+`dashboard-boat/overview`.
+
+Signal K opens web apps in the same tab. Tick **Open in a new window** to keep
+Signal K where it is: Home Assistant opens beside it, though your browser may
+not switch to it by itself. If the browser blocks the pop-up you get a button to
+tap; allow pop-ups for Signal K to skip that step.
+
+By default it opens port 8123 on the same host you use for Signal K, so one
+shortcut works whether you reach the boat by name or by IP address.
+
+If Home Assistant runs on another machine or port, set its address in
+*Server → Plugin Config → Home Assistant shortcut*, for example
+`http://homeassistant.local:8123/`. `{host}` in the address is replaced by the
+host name you opened Signal K with.
+
+## What it does not do
+
+It does not embed Home Assistant inside Signal K, exchange any data or log you
+in. Home Assistant asks for your login as usual.
+
+This is an independent project, not affiliated with or endorsed by Home
+Assistant or the Open Home Foundation.
+
+## Icon
+
+`public/icon.png` is the unmodified Home Assistant logo. It is a trademark and
+property of the Open Home Foundation, published under
+[CC BY-NC-SA 4.0](https://github.com/home-assistant/assets/blob/master/LICENSE.md),
+and is **not** covered by this project's AGPL license. It is used only to point
+to Home Assistant, in a free, non-commercial project. See the
+[brand guidelines](https://contributors.home-assistant.io/brand/name-and-logo/).
+
+## License
+
+AGPL-3.0-or-later, Aitonos. See `LICENSE` and `NOTICE`.

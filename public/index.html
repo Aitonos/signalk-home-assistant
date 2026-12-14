@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home Assistant</title>
+  <link rel="icon" href="icon.png">
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+           font: 16px system-ui, sans-serif; background: #111418; color: #e6e9ec; text-align: center; }
+    a { display: inline-block; margin-top: 16px; padding: 14px 22px; border-radius: 10px;
+        background: #039be5; color: #fff; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="icon.png" alt="" width="96" height="96">
+    <p id="message">Opening Home Assistant…</p>
+    <a id="open" href="#">Open Home Assistant</a>
+  </main>
+  <script>
+    (async () => {
+      let url = 'http://{host}:8123/'
+      let page = ''
+      let newWindow = false
+      try {
+        const res = await fetch('target.json', { cache: 'no-store' })
+        if (res.ok) {
+          const settings = await res.json()
+          url = settings.url || url
+          page = settings.page || ''
+          newWindow = !!settings.newWindow
+        }
+      } catch (e) { /* keep the default address */ }
+      let target
+      try {
+        target = new URL(url.replace('{host}', location.hostname))
+        // a whole address may be pasted as the page: keep only what follows the host
+        const path = page.replace(/^https?:\/\/[^/]+/i, '').replace(/^\/+/, '')
+        // './' keeps the page on that host, whatever was typed
+        if (path) target = new URL('./' + path, target.href.replace(/\/?$/, '/'))
+      } catch (e) {
+        target = null
+      }
+      if (!target || !['http:', 'https:'].includes(target.protocol)) {
+        document.getElementById('message').textContent =
+          'The Home Assistant address in the plugin settings is not a web address.'
+        document.getElementById('open').remove()
+        return
+      }
+      document.getElementById('open').href = target.href
+      if (!newWindow) {
+        // replace: going back returns to Signal K instead of this page
+        location.replace(target.href)
+        return
+      }
+      // a named window is reused, so tapping again does not pile up tabs
+      const openBeside = () => {
+        const opened = window.open(target.href, 'homeassistant')
+        if (!opened) return false
+        if (history.length > 1) history.back()
+        return true
+      }
+      if (openBeside()) return
+      // the browser blocked the pop-up: one tap on the button opens it
+      document.getElementById('message').textContent =
+        'Tap to open Home Assistant in a new window. Allow pop-ups here to skip this step.'
+      document.getElementById('open').onclick = (event) => {
+        if (openBeside()) event.preventDefault()
+      }
+    })()
+  </script>
+</body>
+</html>

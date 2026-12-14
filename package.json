@@ -1,0 +1,43 @@
+{
+  "name": "signalk-home-assistant",
+  "version": "0.1.0",
+  "description": "A Home Assistant shortcut in the Signal K Webapps menu",
+  "main": "index.js",
+  "keywords": [
+    "signalk-node-server-plugin",
+    "signalk-webapp",
+    "signalk-category-utility"
+  ],
+  "author": {
+    "name": "Aitonos",
+    "url": "https://github.com/Aitonos"
+  },
+  "license": "AGPL-3.0-or-later",
+  "signalk-plugin-enabled-by-default": true,
+  "signalk": {
+    "displayName": "Home Assistant",
+    "appIcon": "./icon.png"
+  },
+  "files": [
+    "index.js",
+    "public",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Aitonos/signalk-home-assistant.git"
+  },
+  "homepage": "https://github.com/Aitonos/signalk-home-assistant#readme",
+  "bugs": {
+    "url": "https://github.com/Aitonos/signalk-home-assistant/issues"
+  },
+  "scripts": {
+    "test": "node test/shortcut.test.js"
+  }
+}
