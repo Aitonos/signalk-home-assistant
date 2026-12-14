@@ -21,8 +21,9 @@
       "signalk-alert-center"
     ],
     "screenshots": [
-      "./screenshots/1_open.jpg",
-      "./screenshots/2_not_responding.jpg"
+      "./screenshots/1_webapps.jpg",
+      "./screenshots/2_open.jpg",
+      "./screenshots/3_not_responding.jpg"
     ]
   },
   "files": [
