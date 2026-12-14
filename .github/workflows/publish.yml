@@ -1,0 +1,30 @@
+# NPM publish through Trusted Publishing (OIDC): pushing a v* tag releases it.
+# Needs this repository and workflow registered as a Trusted Publisher in the
+# package settings on npmjs.com. No NPM token is stored here.
+name: publish
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      - name: Upgrade npm (Trusted Publishing needs >= 11.5.1)
+        run: npm install -g npm@latest
+      - name: Check that the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: test "${GITHUB_REF#refs/tags/v}" = "$(node -p "require('./package.json').version")"
+      - run: npm test
+      - run: npm publish --access public --provenance
