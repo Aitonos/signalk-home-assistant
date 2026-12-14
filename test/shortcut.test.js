@@ -80,5 +80,42 @@ const U = 'http://{host}:8123/'
   check('not responding: says so and stays', [s.log.went, s.els.message.textContent, s.els.open.textContent, s.els.retry.hidden].join('|'), '|Home Assistant is not responding at http://boat:8123|Open anyway|false')
   s = await silent('https:', { url: U, page: '' })
   check('secure Signal K, plain Home Assistant: no probe', [s.log.probed, s.log.went].join('|'), '0|http://boat:8123/')
+  // watchdog: timers are run by hand, the check is scripted
+  let next
+  let alive = true
+  const sent = []
+  const dog = make({ get: () => {}, setPluginStatus: () => {}, handleMessage: (id, d) => sent.push(d.updates[0].values[0]) },
+    { check: async (a) => { dog.asked = a; return alive }, schedule: (f, ms) => { next = f; dog.every = ms; return 1 }, cancel: () => { next = null } })
+  dog.start({})
+  check('watchdog off by default', next === undefined, true)
+  dog.start({ watchdog: true })
+  check('every five minutes, on the server itself', [dog.every, await next(), dog.asked].join('|'), '300000||http://localhost:8123/')
+  alive = false
+  await next()
+  check('one failed check stays quiet', sent.length, 0)
+  await next(); await next()
+  check('two in a row warn once', sent.map((v) => v.path + ' ' + v.value.state).join(), 'notifications.homeAssistant warn')
+  alive = true
+  await next(); await next()
+  check('back again clears it once', sent.map((v) => v.value.state).join(), 'warn,normal')
+  alive = false
+  await next(); await next()
+  dog.stop()
+  check('stopping clears a live warning', [sent.map((v) => v.value.state).join(), next].join('|'), 'warn,normal,warn,normal|')
+
+  // the real probe against a real server
+  const server = require('http').createServer((q, s) => { s.statusCode = 401; s.end() })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const at = 'http://127.0.0.1:' + server.address().port + '/'
+  const real = []
+  let run
+  const live = make({ get: () => {}, handleMessage: (id, d) => real.push(d.updates[0].values[0].value.state) },
+    { schedule: (f) => { run = f; return 1 }, cancel: () => {} })
+  live.start({ watchdog: true, url: at })
+  await run(); await run()
+  check('any answer counts as alive', real.length, 0)
+  await new Promise((r) => server.close(r))
+  await run(); await run()
+  check('closed port is noticed', real.join(), 'warn')
   process.exit(fail ? 1 : 0)
 })()

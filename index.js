@@ -1,10 +1,33 @@
-const DEFAULT_URL = 'http://{host}:8123/'
+const http = require('http')
+const https = require('https')
 
-module.exports = (app) => {
+const DEFAULT_URL = 'http://{host}:8123/'
+const DEFAULT_MINUTES = 5
+const NOTIFICATION = 'notifications.homeAssistant'
+
+// Any HTTP answer means Home Assistant is alive. The certificate is not checked:
+// local servers often use their own, and nothing is sent or read.
+const probe = (address) => new Promise((resolve) => {
+  try {
+    const target = new URL(address)
+    const client = target.protocol === 'https:' ? https : http
+    const request = client.get(target, { rejectUnauthorized: false, timeout: 15000 }, (response) => {
+      response.destroy()
+      resolve(true)
+    })
+    request.on('timeout', () => request.destroy(new Error('timeout')))
+    request.on('error', () => resolve(false))
+  } catch (e) {
+    resolve(false)
+  }
+})
+
+module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTimeout } = {}) => {
   let url = DEFAULT_URL
   let page = ''
   let newWindow = false
   let routed = false
+  let stopWatchdog = () => {}
 
   const plugin = {
     id: 'signalk-home-assistant',
@@ -35,7 +58,58 @@ module.exports = (app) => {
         description:
           'Keep Signal K where it is and open Home Assistant beside it. The first time, your browser may ask you to allow pop-ups from Signal K.',
         default: false
+      },
+      watchdog: {
+        type: 'boolean',
+        title: 'Warn if Home Assistant stops responding',
+        description:
+          'The Signal K server checks Home Assistant and raises a Signal K warning after two failed checks in a row. In this check {host} means the server itself.',
+        default: false
+      },
+      watchdogMinutes: {
+        type: 'number',
+        title: 'Minutes between checks',
+        minimum: 1,
+        default: DEFAULT_MINUTES
       }
+    }
+  }
+
+  // Raises one warning per outage and clears it when Home Assistant is back.
+  const watch = (address, minutes) => {
+    let failures = 0
+    let warned = false
+    let stopped = false
+    let timer
+    const publish = (state, message) => app.handleMessage(plugin.id, {
+      updates: [{
+        values: [{
+          path: NOTIFICATION,
+          value: { state, method: state === 'normal' ? [] : ['visual'], message, timestamp: new Date().toISOString() }
+        }]
+      }]
+    })
+    const next = () => { timer = schedule(run, minutes * 60000) }
+    const run = async () => {
+      const alive = await check(address)
+      if (stopped) return
+      if (alive) {
+        failures = 0
+        if (warned) {
+          warned = false
+          publish('normal', 'Home Assistant is responding again')
+        }
+      } else if (++failures >= 2 && !warned) {
+        warned = true
+        publish('warn', `Home Assistant is not responding at ${address}`)
+      }
+      next()
+    }
+    next()
+    return () => {
+      stopped = true
+      cancel(timer)
+      if (warned) publish('normal', 'Home Assistant is no longer being checked')
     }
   }
 
@@ -43,6 +117,12 @@ module.exports = (app) => {
     url = (options && options.url) || DEFAULT_URL
     page = ((options && options.page) || '').trim()
     newWindow = !!(options && options.newWindow)
+    stopWatchdog()
+    stopWatchdog = () => {}
+    if (options && options.watchdog) {
+      const minutes = Math.max(1, Number(options.watchdogMinutes) || DEFAULT_MINUTES)
+      stopWatchdog = watch(url.replace('{host}', 'localhost'), minutes)
+    }
     // The page is static, so it asks for the address. Express routes cannot be
     // removed, hence the guard against adding it again on a plugin restart.
     if (!routed) {
@@ -52,7 +132,10 @@ module.exports = (app) => {
     if (app.setPluginStatus) app.setPluginStatus(`Shortcut to ${url} ${page}`.trim())
   }
 
-  plugin.stop = () => {}
+  plugin.stop = () => {
+    stopWatchdog()
+    stopWatchdog = () => {}
+  }
 
   return plugin
 }

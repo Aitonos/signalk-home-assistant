@@ -1,7 +1,7 @@
 # Home Assistant shortcut for Signal K
 
 Adds **Home Assistant** to the Signal K **Webapps** menu. Tap it and Home
-Assistant opens. That is all it does.
+Assistant opens. It can also warn you if Home Assistant stops responding.
 
 ## What you need
 
@@ -46,9 +46,20 @@ If Home Assistant runs on another machine or port, set its address in
 `http://homeassistant.local:8123/`. `{host}` in the address is replaced by the
 host name you opened Signal K with.
 
+## Watchdog
+
+Tick **Warn if Home Assistant stops responding** and the Signal K server checks
+it every five minutes (you can change that). After two failed checks in a row it
+raises one warning, `notifications.homeAssistant`, so whatever already forwards
+your Signal K notifications can tell you. It clears when Home Assistant answers
+again. Off by default.
+
+It notices that Home Assistant is down, not that one of its sensors is, and it
+cannot warn you when the Signal K computer itself is down.
+
 ## What it does not do
 
-It does not embed Home Assistant inside Signal K, exchange any data or log you
+It does not embed Home Assistant inside Signal K, exchange any data with it or log you
 in. Home Assistant asks for your login as usual.
 
 This is an independent project, not affiliated with or endorsed by Home
