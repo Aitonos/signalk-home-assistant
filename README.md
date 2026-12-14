@@ -25,6 +25,9 @@ It is a separate project; this shortcut does not move any data.
 
 Install the plugin and restart Signal K. It is enabled by default.
 
+If Home Assistant does not answer, the page says so and shows the address it
+tried, with **Try again** and **Open anyway**.
+
 To open one dashboard instead of the home page, fill in **Page to open** in
 *Server → Plugin Config → Home Assistant shortcut*: go to the dashboard in Home
 Assistant and copy what comes after the port in the address bar, for example

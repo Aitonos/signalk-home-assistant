@@ -18,10 +18,10 @@ async function open (host, settings) {
   let went = null
   const els = { open: { href: '#', remove () {} }, message: { textContent: '' } }
   vm.runInNewContext(script, {
-    URL,
+    URL, AbortController, setTimeout, clearTimeout,
     location: { hostname: host, replace: (u) => (went = u) },
     document: { getElementById: (i) => els[i] },
-    fetch: async () => { if (!settings) throw new Error('offline'); return { ok: true, json: async () => settings } }
+    fetch: async (u, o) => { if (o.mode === 'no-cors') return {}; if (!settings) throw new Error('offline'); return { ok: true, json: async () => settings } }
   })
   await new Promise((r) => setTimeout(r, 30))
   return went
@@ -42,12 +42,12 @@ const U = 'http://{host}:8123/'
     const button = { href: '#', remove () {} }
     const els = { open: button, message: { textContent: '' } }
     vm.runInNewContext(script, {
-      URL,
+      URL, AbortController, setTimeout, clearTimeout,
       location: { hostname: 'boat', replace: (u) => (log.went = u) },
       history: { length: 2, back: () => log.back++ },
       window: { open: (u, n) => { log.opened.push(u + ' @' + n); return allowed() ? {} : null } },
       document: { getElementById: (i) => els[i] },
-      fetch: async () => ({ ok: true, json: async () => ({ url: U, page: 'map', newWindow: true }) })
+      fetch: async (u, o) => o.mode === 'no-cors' ? {} : ({ ok: true, json: async () => ({ url: U, page: 'map', newWindow: true }) })
     })
     await new Promise((r) => setTimeout(r, 30))
     return { log, button }
@@ -61,5 +61,24 @@ const U = 'http://{host}:8123/'
   let stopped = false
   r.button.onclick({ preventDefault: () => (stopped = true) })
   check('tap opens once and goes back', [r.log.opened.length, r.log.back, stopped].join('|'), '2|1|true')
+  const silent = async (protocol, settings) => {
+    const log = { went: null, probed: 0 }
+    const els = { open: { href: '#', textContent: '' }, retry: { hidden: true }, message: { textContent: '' } }
+    vm.runInNewContext(script, {
+      URL, AbortController, setTimeout, clearTimeout,
+      location: { hostname: 'boat', protocol, replace: (u) => (log.went = u) },
+      document: { getElementById: (i) => els[i] },
+      fetch: async (u, o) => {
+        if (o.mode === 'no-cors') { log.probed++; throw new Error('refused') }
+        return { ok: true, json: async () => settings }
+      }
+    })
+    await new Promise((r) => setTimeout(r, 30))
+    return { log, els }
+  }
+  let s = await silent('http:', { url: U, page: 'map', newWindow: true })
+  check('not responding: says so and stays', [s.log.went, s.els.message.textContent, s.els.open.textContent, s.els.retry.hidden].join('|'), '|Home Assistant is not responding at http://boat:8123|Open anyway|false')
+  s = await silent('https:', { url: U, page: '' })
+  check('secure Signal K, plain Home Assistant: no probe', [s.log.probed, s.log.went].join('|'), '0|http://boat:8123/')
   process.exit(fail ? 1 : 0)
 })()

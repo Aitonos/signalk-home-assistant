@@ -3,6 +3,7 @@
 ## 0.1.1 - 2026-12-14
 
 - The icon has a margin, so Signal K no longer clips it.
+- It says so when Home Assistant is not responding, with **Try again**.
 - README: what has to be installed.
 
 ## 0.1.0 - 2026-12-14
