@@ -53,7 +53,7 @@ Assistant or the Open Home Foundation.
 
 ## Icon
 
-`public/icon.png` is the unmodified Home Assistant logo. It is a trademark and
+`public/icon.png` is the unmodified Home Assistant logo, with a clear margin around it. It is a trademark and
 property of the Open Home Foundation, published under
 [CC BY-NC-SA 4.0](https://github.com/home-assistant/assets/blob/master/LICENSE.md),
 and is **not** covered by this project's AGPL license. It is used only to point

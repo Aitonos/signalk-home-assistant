@@ -1,6 +1,6 @@
 {
   "name": "signalk-home-assistant",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A Home Assistant shortcut in the Signal K Webapps menu",
   "main": "index.js",
   "keywords": [
