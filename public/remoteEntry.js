@@ -116,10 +116,17 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
         }
         var words = filter.toLowerCase()
         var sent = data.sensors.filter(function (s) { return choices[s.id] ? choices[s.id].send : s.send }).length
+        var shown = data.sensors.filter(function (s) { return (s.name + ' ' + s.path).toLowerCase().includes(words) })
+        var on = shown.filter(function (s) { return choices[s.id] ? choices[s.id].send : s.send }).length
+        var all = shown.length > 0 && on === shown.length
+        var toggleAll = h('div', { className: 'form-check py-1' },
+          h('input', { id: 'ha-all', className: 'form-check-input', type: 'checkbox', checked: all, disabled: !shown.length, ref: function (box) { if (box) box.indeterminate = on > 0 && !all }, onChange: function () { shown.forEach(function (s) { choose(s, 'send', !all) }) } }),
+          h('label', { className: 'form-check-label fw-bold', htmlFor: 'ha-all' }, (all ? 'Deselect all' : 'Select all') + (words ? ' shown' : '')))
         return h(React.Fragment, null,
           h('p', null, sent + ' of ' + data.sensors.length + ' sensors go to Signal K. An empty box keeps the path shown in grey.'),
           h('input', { className: 'form-control mb-2', type: 'search', placeholder: 'Filter sensors', value: filter, onChange: function (e) { setFilter(e.target.value) } }),
-          data.sensors.filter(function (s) { return (s.name + ' ' + s.path).toLowerCase().includes(words) }).map(row),
+          toggleAll,
+          shown.map(row),
           Object.entries(data.suggestions).map(function (entry) {
             return h('datalist', { key: entry[0], id: 'ha-paths-' + entry[0] }, entry[1].map(function (path) { return h('option', { key: path, value: path }) }))
           }))

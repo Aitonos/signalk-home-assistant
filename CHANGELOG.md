@@ -5,7 +5,7 @@
 - Optional copy of Home Assistant sensors into Signal K, under
   `sensors.homeAssistant`, in Signal K units. Read only, off by default.
 - The Plugin Config page lists the sensors: choose which are copied and the
-  Signal K path of each one.
+  Signal K path of each one, or select and deselect them all.
 - Needs Node.js 22 or later for that option.
 
 ## 0.2.1 - 2026-12-14
