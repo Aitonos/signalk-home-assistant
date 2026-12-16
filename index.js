@@ -80,7 +80,7 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
         type: 'boolean',
         title: 'Copy Home Assistant sensors into Signal K',
         description:
-          'Sensors follow Home Assistant live. Read only: nothing is sent to any device. To choose sensors and their Signal K paths, open /signalk-home-assistant/sensors.html',
+          'Sensors follow Home Assistant live. Read only: nothing is sent to any device. Sensors and their Signal K paths are chosen in this page.',
         default: false
       },
       token: {

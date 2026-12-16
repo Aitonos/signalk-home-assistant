@@ -178,14 +178,16 @@ module.exports = (app, id, {
         ws.close()
         failure('Home Assistant rejected the access token. Paste a new one and save.')
       } else if (message.type === 'auth_ok') {
-        retryMs = RETRY_FIRST_MS
         ask('subscribe_events', { event_type: 'state_changed' })
         ask('subscribe_events', { event_type: 'entity_registry_updated' })
         registryId = ask('config/entity_registry/list')
         repeatTimer = schedule(repeat, REPEAT_MS)
       } else if (message.type === 'result' && message.id !== pingId) {
         if (message.success === false) {
-          failure(`Home Assistant refused a request: ${message.error && message.error.message}`)
+          // Typical while Home Assistant is still starting: start over.
+          if (app.debug) app.debug(`Home Assistant refused a request: ${message.error && message.error.message}`)
+          ws.close()
+          drop()
         } else if (message.id === registryId) {
           const before = selected
           selected = new Set(message.result
@@ -201,6 +203,7 @@ module.exports = (app, id, {
             if (selected.has(state.entity_id)) current.set(state.entity_id, state)
           }
           connected = true
+          retryMs = RETRY_FIRST_MS
           publish([...current.keys()])
           count()
         }

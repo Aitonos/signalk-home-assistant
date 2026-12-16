@@ -83,12 +83,11 @@ connection is down.
 
 ### Choose sensors and paths
 
-Open `/signalk-home-assistant/sensors.html` on your Signal K server, logged in
-as administrator. Untick the sensors you do not want, and give any of the others
-the Signal K path you prefer, for example
-`environment.inside.refrigerator.temperature`. Common paths are suggested for
-each unit. Press **Save** and it applies at once. New sensors arrive ticked,
-under `sensors.homeAssistant`.
+The sensors are listed in *Server → Plugin Config → Home Assistant shortcut*.
+Untick the ones you do not want, and give any of the others the Signal K path
+you prefer, for example `environment.inside.refrigerator.temperature`. Common
+paths are suggested for each unit. **Save** applies at once. New sensors arrive
+ticked, under `sensors.homeAssistant`.
 
 Paths used to steer the boat or raise alarms (`navigation`, `steering`,
 `notifications`, wind and depth) are not accepted. If another source already

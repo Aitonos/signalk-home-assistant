@@ -109,4 +109,19 @@ b2.choose({ 'sensor.fridge': { send: false, path: 'environment.inside.refrigerat
 check('unticked is emptied and stays quiet', deltas.length + '|' + values(deltas[3]), '4|temperature=null')
 b2.stop()
 
+// a request refused while Home Assistant starts must not leave it stuck
+const later = []
+const b3 = make(app, 'x', { WebSocketImpl: Socket, schedule: (f, ms) => { later.push({ f, ms }); return later.length }, cancel: () => {} })
+b3.start({ url: 'http://{host}:8123/', token: 'T', integrations: 'tuya' })
+const s3 = sockets[sockets.length - 1]
+s3.say({ type: 'auth_ok' })
+s3.say({ type: 'result', id: s3.last('config/entity_registry/list').id, success: false, error: { message: 'Unknown command.' } })
+check('refused request: closed and retried', s3.closed + '|' + later[later.length - 1].ms, 'true|5000')
+later[later.length - 1].f()
+const s4 = sockets[sockets.length - 1]
+s4.say({ type: 'auth_ok' })
+s4.say({ type: 'result', id: s4.last('config/entity_registry/list').id, success: false, error: {} })
+check('waits longer the second time', later[later.length - 1].ms, 10000)
+b3.stop()
+
 process.exit(fail ? 1 : 0)
