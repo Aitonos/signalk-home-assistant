@@ -2,7 +2,10 @@ const make = require('../sensors.js')
 let fail = 0
 const check = (label, got, want) => { const ok = got === want; console.log((ok ? 'ok   ' : 'FAIL ') + label + (ok ? '' : '  got ' + got)); if (!ok) fail++ }
 
-const { pathFor, convert } = make
+const { pathFor, convert, nameFor } = make
+check('device and sensor separated', nameFor('Dehumidifier  Total energy', 'Dehumidifier '), 'Dehumidifier: Total energy')
+check('name without its device kept', nameFor('Fridge', 'Probe 3'), 'Fridge')
+check('name equal to the device kept', nameFor('Siren', 'Siren'), 'Siren')
 check('path', pathFor('sensor.temperatura_nevera_temperatura'), 'sensors.homeAssistant.temperaturaNeveraTemperatura')
 const st = (state, unit) => ({ state, attributes: unit ? { unit_of_measurement: unit } : {} })
 check('celsius to kelvin', convert('sensor.a', st('8.4', '°C')), 281.55)
@@ -123,5 +126,16 @@ s4.say({ type: 'auth_ok' })
 s4.say({ type: 'result', id: s4.last('config/entity_registry/list').id, success: false, error: {} })
 check('waits longer the second time', later[later.length - 1].ms, 10000)
 b3.stop()
+
+// device names come from the device registry
+const b5 = make(app, 'x', { WebSocketImpl: Socket, schedule: () => 1, cancel: () => {} })
+b5.start({ url: 'http://{host}:8123/', token: 'T', integrations: 'tuya' })
+const s5 = sockets[sockets.length - 1]
+s5.say({ type: 'auth_ok' })
+s5.say({ type: 'result', id: s5.last('config/device_registry/list').id, success: true, result: [{ id: 'd1', name: 'Tuya name', name_by_user: 'Cooler' }] })
+s5.say({ type: 'result', id: s5.last('config/entity_registry/list').id, success: true, result: [{ entity_id: 'sensor.fridge', platform: 'tuya', device_id: 'd1' }] })
+s5.say({ type: 'result', id: s5.last('get_states').id, success: true, result: [state('sensor.fridge', '8', '\u00b0C', 'Cooler Temperature')] })
+check('name shown with the device apart', b5.list().sensors[0].name, 'Cooler: Temperature')
+b5.stop()
 
 process.exit(fail ? 1 : 0)

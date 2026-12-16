@@ -68,10 +68,20 @@ function convert (entityId, state) {
   return unit ? Math.round(unit[1](number) * 1e6) / 1e6 : number
 }
 
-function metaFor (state) {
+const tidy = (text) => String(text || '').replace(/\s+/g, ' ').trim()
+
+// Home Assistant joins device and sensor with a space, which reads badly:
+// "Dehumidifier Total energy" becomes "Dehumidifier: Total energy".
+function nameFor (friendlyName, deviceName) {
+  const name = tidy(friendlyName)
+  const device = tidy(deviceName)
+  return device && name.startsWith(device + ' ') ? `${device}: ${name.slice(device.length + 1)}` : name
+}
+
+function metaFor (state, deviceName) {
   const attributes = state.attributes || {}
   const meta = {}
-  if (attributes.friendly_name) meta.displayName = attributes.friendly_name
+  if (attributes.friendly_name) meta.displayName = nameFor(attributes.friendly_name, deviceName)
   const unit = attributes.unit_of_measurement
   if (unit) meta.units = UNITS[unit] ? UNITS[unit][0] : unit
   return meta
@@ -94,6 +104,8 @@ module.exports = (app, id, {
   let retryMs = RETRY_FIRST_MS
   let stopped = true
   let selected = new Set()
+  let devices = new Map() // device id -> name
+  let deviceOf = new Map() // entity id -> device name
   const current = new Map() // entity id -> state object
   const described = new Set() // paths whose metadata was sent
   let choices = {} // entity id -> { send: false } and/or { path }
@@ -112,7 +124,7 @@ module.exports = (app, id, {
       values.push({ path, value: clear ? null : convert(entityId, state) })
       if (!described.has(path)) {
         described.add(path)
-        meta.push({ path, value: metaFor(state) })
+        meta.push({ path, value: metaFor(state, deviceOf.get(entityId)) })
       }
     }
     if (!values.length) return
@@ -125,6 +137,7 @@ module.exports = (app, id, {
 
   function connect (url, token, integrations) {
     let nextId = 0
+    let devicesId
     let registryId
     let statesId
     let pingId
@@ -134,6 +147,12 @@ module.exports = (app, id, {
 
     const send = (message) => ws.send(JSON.stringify(message))
     const ask = (type, extra) => { const msgId = ++nextId; send({ id: msgId, type, ...extra }); return msgId }
+
+    // Answers come back in order, so device names are known before the sensors.
+    const askRegistries = () => {
+      devicesId = ask('config/device_registry/list')
+      registryId = ask('config/entity_registry/list')
+    }
 
     const drop = () => {
       if (socket !== ws) return
@@ -180,7 +199,8 @@ module.exports = (app, id, {
       } else if (message.type === 'auth_ok') {
         ask('subscribe_events', { event_type: 'state_changed' })
         ask('subscribe_events', { event_type: 'entity_registry_updated' })
-        registryId = ask('config/entity_registry/list')
+        ask('subscribe_events', { event_type: 'device_registry_updated' })
+        askRegistries()
         repeatTimer = schedule(repeat, REPEAT_MS)
       } else if (message.type === 'result' && message.id !== pingId) {
         if (message.success === false) {
@@ -188,7 +208,10 @@ module.exports = (app, id, {
           if (app.debug) app.debug(`Home Assistant refused a request: ${message.error && message.error.message}`)
           ws.close()
           drop()
+        } else if (message.id === devicesId) {
+          devices = new Map(message.result.map((d) => [d.id, d.name_by_user || d.name]))
         } else if (message.id === registryId) {
+          deviceOf = new Map(message.result.map((e) => [e.entity_id, devices.get(e.device_id)]))
           const before = selected
           selected = new Set(message.result
             .filter((e) => integrations.includes(e.platform) && !e.disabled_by && e.entity_category !== 'config')
@@ -209,8 +232,9 @@ module.exports = (app, id, {
         }
       } else if (message.type === 'event') {
         const { event_type: type, data } = message.event
-        if (type === 'entity_registry_updated') {
-          registryId = ask('config/entity_registry/list')
+        if (type === 'entity_registry_updated' || type === 'device_registry_updated') {
+          described.clear() // names may have changed
+          askRegistries()
         } else if (selected.has(data.entity_id)) {
           if (data.new_state) {
             current.set(data.entity_id, data.new_state)
@@ -229,7 +253,7 @@ module.exports = (app, id, {
   // What the sensor page shows.
   function list () {
     const sensors = [...current.entries()].map(([entityId, state]) => {
-      const meta = metaFor(state)
+      const meta = metaFor(state, deviceOf.get(entityId))
       return {
         id: entityId,
         name: meta.displayName || entityId,
@@ -317,3 +341,4 @@ module.exports = (app, id, {
 
 module.exports.pathFor = pathFor
 module.exports.convert = convert
+module.exports.nameFor = nameFor
