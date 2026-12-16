@@ -153,6 +153,33 @@ lost[lost.length - 1].f()
 check('silent server is dropped and retried', sockets[n].closed + '|' + lost[lost.length - 1].ms, 'true|10000')
 b6.stop()
 
+// alarms
+const b8 = make(app, 'x', { WebSocketImpl: Socket, schedule: () => 1, cancel: () => {} })
+b8.load({ 'binary_sensor.smoke': { alarm: true, send: false } })
+b8.start({ url: 'http://{host}:8123/', token: 'T', integrations: 'tuya' })
+const s8 = sockets[sockets.length - 1]
+s8.say({ type: 'auth_ok' })
+s8.say({ type: 'result', id: s8.last('config/entity_registry/list').id, success: true, result: registry })
+deltas.length = 0
+const alarmsSent = () => deltas.flatMap((d) => d.values).filter((v) => v.path.startsWith('notifications.')).map((v) => v.path.split('.').pop() + ':' + v.value.state)
+const turn = (value) => s8.say({ type: 'event', event: { event_type: 'state_changed', data: { entity_id: 'binary_sensor.smoke', new_state: state('binary_sensor.smoke', value, undefined, 'Smoke') } } })
+s8.say({ type: 'result', id: s8.last('get_states').id, success: true, result: [state('binary_sensor.smoke', 'off', undefined, 'Smoke'), state('sensor.fridge', '8', '\u00b0C', 'Fridge')] })
+check('quiet while off', alarmsSent().join(), '')
+turn('on'); turn('on')
+check('raised once, even if not copied', alarmsSent().join(), 'smoke:alarm')
+turn('unavailable')
+check('losing the sensor keeps the alarm', alarmsSent().join(), 'smoke:alarm')
+turn('off')
+check('cleared when it reads off', alarmsSent().join(), 'smoke:alarm,smoke:normal')
+turn('on')
+b8.choose({ 'binary_sensor.smoke': { send: false, alarm: false } })
+check('unmarking clears it', alarmsSent().slice(-1)[0], 'smoke:normal')
+check('only on/off sensors can alarm', JSON.stringify(b8.choose({ 'sensor.fridge': { alarm: true } })['sensor.fridge']), undefined)
+b8.choose({ 'binary_sensor.smoke': { alarm: true } })
+check('marking an active sensor raises at once', alarmsSent().slice(-1)[0], 'smoke:alarm')
+b8.stop()
+check('stopping clears it', alarmsSent().slice(-1)[0], 'smoke:normal')
+
 // the real WebSocket of this Node, against a closed port
 const real = []
 const b7 = make({ setPluginError: () => {} }, 'x', { schedule: (f, ms) => { real.push(ms); return real.length }, cancel: () => {} })

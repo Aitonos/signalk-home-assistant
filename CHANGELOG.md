@@ -8,6 +8,8 @@
   Signal K path of each one, or select and deselect them all.
 - Sensor names read "Device: Sensor".
 - Sensor copying reconnects after Home Assistant restarts.
+- Any on/off sensor can raise a Signal K alarm when it turns on, for
+  notification plugins to forward.
 - Needs Node.js 22 or later for that option.
 
 ## 0.2.1 - 2026-12-14

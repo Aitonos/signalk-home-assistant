@@ -58,7 +58,7 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
 
       var choose = function (sensor, key, value) {
         setChoices(function (before) {
-          var now = before[sensor.id] || { send: sensor.send, path: sensor.path === sensor.defaultPath ? '' : sensor.path }
+          var now = before[sensor.id] || { send: sensor.send, alarm: sensor.alarm, path: sensor.path === sensor.defaultPath ? '' : sensor.path }
           return Object.assign({}, before, { [sensor.id]: Object.assign({}, now, { [key]: value }) })
         })
       }
@@ -97,12 +97,15 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
       }
 
       var row = function (s) {
-        var now = choices[s.id] || { send: s.send, path: s.path === s.defaultPath ? '' : s.path }
+        var now = choices[s.id] || { send: s.send, alarm: s.alarm, path: s.path === s.defaultPath ? '' : s.path }
         return h('div', { key: s.id, className: 'border-bottom py-2' },
           h('div', { className: 'd-flex justify-content-between gap-2' },
             h('div', { className: 'form-check' },
               h('input', { id: 'ha-send-' + s.id, className: 'form-check-input', type: 'checkbox', checked: now.send, onChange: function (e) { choose(s, 'send', e.target.checked) } }),
               h('label', { className: 'form-check-label', htmlFor: 'ha-send-' + s.id }, s.name)),
+            s.binary && h('div', { className: 'form-check ms-auto text-nowrap' },
+              h('input', { id: 'ha-alarm-' + s.id, className: 'form-check-input', type: 'checkbox', checked: !!now.alarm, onChange: function (e) { choose(s, 'alarm', e.target.checked) } }),
+              h('label', { className: 'form-check-label', htmlFor: 'ha-alarm-' + s.id }, 'Alarm when on')),
             h('span', { className: 'text-secondary text-nowrap' }, readable(s))),
           h('input', { className: 'form-control form-control-sm mt-1', type: 'text', 'aria-label': 'Signal K path of ' + s.name, value: now.path, placeholder: s.defaultPath, disabled: !now.send, spellCheck: false, autoCapitalize: 'off', list: data.suggestions[s.unit] ? 'ha-paths-' + s.unit : undefined, onChange: function (e) { choose(s, 'path', e.target.value) } }))
       }

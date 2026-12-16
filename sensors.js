@@ -2,6 +2,7 @@
 // API. It only reads: nothing is ever sent to a device.
 
 const PREFIX = 'sensors.homeAssistant.'
+const ALARMS = 'notifications.sensors.homeAssistant.'
 const REPEAT_MS = 60000
 const RETRY_FIRST_MS = 5000
 const RETRY_MAX_MS = 60000
@@ -109,6 +110,7 @@ module.exports = (app, id, {
   let deviceOf = new Map() // entity id -> device name
   const current = new Map() // entity id -> state object
   const described = new Set() // paths whose metadata was sent
+  const raised = new Map() // entity id -> name, for the alarms now active
   let choices = {} // entity id -> { send: false } and/or { path }
   let connected = false
 
@@ -130,6 +132,37 @@ module.exports = (app, id, {
     }
     if (!values.length) return
     app.handleMessage(id, { updates: [meta.length ? { values, meta } : { values }] })
+  }
+
+  const notify = (entityId, state, message) => app.handleMessage(id, {
+    updates: [{
+      values: [{
+        path: ALARMS + pathFor(entityId).slice(PREFIX.length),
+        value: { state, method: state === 'normal' ? [] : ['visual', 'sound'], message, timestamp: new Date().toISOString() }
+      }]
+    }]
+  })
+
+  const clearAlarm = (entityId, why) => {
+    const name = raised.get(entityId)
+    raised.delete(entityId)
+    notify(entityId, 'normal', `${name}: ${why}`)
+  }
+
+  // An alarm is raised when a marked sensor turns on and cleared only when it
+  // reads off again: losing the sensor or the connection does not clear it.
+  const watchAlarms = (entityIds) => {
+    for (const entityId of entityIds) {
+      const state = current.get(entityId)
+      const marked = !!(choices[entityId] && choices[entityId].alarm)
+      if (raised.has(entityId) && !marked) clearAlarm(entityId, 'no longer watched')
+      else if (!state || !marked) continue
+      else if (state.state === 'on' && !raised.has(entityId)) {
+        const name = metaFor(state, deviceOf.get(entityId)).displayName || entityId
+        raised.set(entityId, name)
+        notify(entityId, 'alarm', name)
+      } else if (state.state === 'off' && raised.has(entityId)) clearAlarm(entityId, 'back to normal')
+    }
   }
 
   const status = (text) => { if (app.setPluginStatus) app.setPluginStatus(text) }
@@ -223,6 +256,7 @@ module.exports = (app, id, {
           const gone = [...before].filter((entityId) => !selected.has(entityId))
           publish(gone, true)
           gone.forEach((entityId) => current.delete(entityId))
+          gone.filter((entityId) => raised.has(entityId)).forEach((entityId) => clearAlarm(entityId, 'removed'))
           statesId = ask('get_states')
         } else if (message.id === statesId) {
           for (const state of message.result) {
@@ -231,6 +265,7 @@ module.exports = (app, id, {
           connected = true
           retryMs = RETRY_FIRST_MS
           publish([...current.keys()])
+          watchAlarms([...current.keys()])
           count()
         }
       } else if (message.type === 'event') {
@@ -242,6 +277,7 @@ module.exports = (app, id, {
           if (data.new_state) {
             current.set(data.entity_id, data.new_state)
             publish([data.entity_id])
+            watchAlarms([data.entity_id])
           } else {
             publish([data.entity_id], true)
             current.delete(data.entity_id)
@@ -269,6 +305,8 @@ module.exports = (app, id, {
         value: convert(entityId, state),
         unit: meta.units || '',
         send: sends(entityId),
+        binary: entityId.startsWith('binary_sensor.'),
+        alarm: !!(choices[entityId] && choices[entityId].alarm),
         path: pathOf(entityId),
         defaultPath: pathFor(entityId)
       }
@@ -282,9 +320,10 @@ module.exports = (app, id, {
     const next = { ...choices }
     for (const entityId of Object.keys(wanted || {})) {
       if (!current.has(entityId)) continue
-      const { send, path } = wanted[entityId] || {}
+      const { send, path, alarm } = wanted[entityId] || {}
       const chosen = {}
       if (send === false) chosen.send = false
+      if (alarm === true && entityId.startsWith('binary_sensor.')) chosen.alarm = true
       const custom = String(path || '').trim()
       if (custom && custom !== pathFor(entityId)) {
         if (custom.length > 200 || !PATH.test(custom)) throw new Error(`"${custom}" is not a Signal K path`)
@@ -310,6 +349,7 @@ module.exports = (app, id, {
     choices = next
     changed.forEach((entityId) => described.delete(pathOf(entityId)))
     publish(changed)
+    watchAlarms([...current.keys()])
     if (connected) count()
     return next
   }
@@ -341,6 +381,7 @@ module.exports = (app, id, {
       const ws = socket
       socket = undefined
       publish([...current.keys()], true)
+      for (const entityId of [...raised.keys()]) clearAlarm(entityId, 'no longer watched')
       current.clear()
       selected = new Set()
       if (ws) ws.close()

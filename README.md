@@ -89,6 +89,17 @@ you prefer, for example `environment.inside.refrigerator.temperature`. Common
 paths are suggested for each unit. **Save** applies at once. New sensors arrive
 ticked, under `sensors.homeAssistant`.
 
+### Alarms
+
+Tick **Alarm when on** next to a smoke, gas or water sensor. When it turns on,
+Signal K raises an alarm, `notifications.sensors.homeAssistant.<name>`, and it
+clears when the sensor reads off again. A sensor that stops answering keeps its
+alarm. A notification plugin such as Alert Center can send it to your phone.
+
+This is not a replacement for the detector's own siren: it needs Home
+Assistant, Signal K and the sensor's connection to be working, and sensors that
+report through a cloud also need Internet.
+
 Paths used to steer the boat or raise alarms (`navigation`, `steering`,
 `notifications`, wind and depth) are not accepted. If another source already
 writes to the path you choose, the two will take turns on it.
