@@ -1,7 +1,7 @@
 {
   "name": "signalk-home-assistant",
-  "version": "0.2.1",
-  "description": "A Home Assistant shortcut in the Signal K Webapps menu",
+  "version": "0.3.0",
+  "description": "A Home Assistant shortcut in the Signal K Webapps menu, with an optional copy of its sensors into Signal K",
   "main": "index.js",
   "keywords": [
     "signalk-node-server-plugin",
@@ -28,6 +28,7 @@
   },
   "files": [
     "index.js",
+    "sensors.js",
     "public",
     "README.md",
     "CHANGELOG.md",
@@ -47,6 +48,6 @@
     "url": "https://github.com/Aitonos/signalk-home-assistant/issues"
   },
   "scripts": {
-    "test": "node test/shortcut.test.js"
+    "test": "node test/shortcut.test.js && node test/sensors.test.js"
   }
 }

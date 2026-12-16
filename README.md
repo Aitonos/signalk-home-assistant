@@ -67,10 +67,29 @@ that forwards notifications. It was tested with
 Discord, Pushover and PagerDuty. It is a separate project, and the shortcut and
 the watchdog work without it.
 
+## Sensors in Signal K
+
+Tick **Copy Home Assistant sensors into Signal K** to see them in KIP or in any
+other Signal K app. You need a long-lived access token: in Home Assistant open
+your profile, then **Security**, **Long-lived access tokens**, **Create token**,
+and paste it in the plugin settings.
+
+The sensors and binary sensors of the integrations you list (by default `tuya`
+and `zha`) appear under `sensors.homeAssistant`, named after their Home
+Assistant id. Temperatures are converted to kelvin, percentages to ratios and so
+on, so Signal K apps show them in your own units. On/off sensors are 1 or 0. A
+sensor Home Assistant cannot reach has no value, and so do all of them while the
+connection is down.
+
+It only reads. The token gives full access to Home Assistant and is kept in the
+plugin settings on the Signal K server, so it is also part of any backup of
+them. You can delete it in Home Assistant at any time. This option needs Node.js
+22 or later.
+
 ## What it does not do
 
-It does not embed Home Assistant inside Signal K, exchange any data with it or log you
-in. Home Assistant asks for your login as usual.
+It does not embed Home Assistant inside Signal K, send anything to your devices
+or log you in. Home Assistant asks for your login as usual.
 
 This is an independent project, not affiliated with or endorsed by Home
 Assistant or the Open Home Foundation.

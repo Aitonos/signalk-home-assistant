@@ -1,5 +1,6 @@
 const http = require('http')
 const https = require('https')
+const sensorBridge = require('./sensors')
 
 const DEFAULT_URL = 'http://{host}:8123/'
 const DEFAULT_MINUTES = 5
@@ -28,6 +29,7 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
   let newWindow = false
   let routed = false
   let stopWatchdog = () => {}
+  const sensors = sensorBridge(app, 'signalk-home-assistant')
 
   const plugin = {
     id: 'signalk-home-assistant',
@@ -71,6 +73,26 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
         title: 'Minutes between checks',
         minimum: 1,
         default: DEFAULT_MINUTES
+      },
+      sensors: {
+        type: 'boolean',
+        title: 'Copy Home Assistant sensors into Signal K',
+        description:
+          'Sensors appear under sensors.homeAssistant and follow Home Assistant live. Read only: nothing is sent to any device.',
+        default: false
+      },
+      token: {
+        type: 'string',
+        title: 'Home Assistant access token',
+        description:
+          'In Home Assistant: your profile, Security, Long-lived access tokens, Create token. It gives full access to Home Assistant and is stored on the Signal K server.'
+      },
+      integrations: {
+        type: 'string',
+        title: 'Integrations to copy',
+        description:
+          'Home Assistant integrations whose sensors are copied, separated by commas. Leave out the Signal K integration, or its data would come back to Signal K.',
+        default: 'tuya, zha'
       }
     }
   }
@@ -113,6 +135,8 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
     }
   }
 
+  plugin.uiSchema = { token: { 'ui:widget': 'password' } }
+
   plugin.start = (options) => {
     url = (options && options.url) || DEFAULT_URL
     page = ((options && options.page) || '').trim()
@@ -130,11 +154,16 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
       routed = true
     }
     if (app.setPluginStatus) app.setPluginStatus(`Shortcut to ${url} ${page}`.trim())
+    sensors.stop()
+    if (options && options.sensors) {
+      sensors.start({ url, token: options.token, integrations: options.integrations || 'tuya, zha' })
+    }
   }
 
   plugin.stop = () => {
     stopWatchdog()
     stopWatchdog = () => {}
+    sensors.stop()
   }
 
   return plugin
