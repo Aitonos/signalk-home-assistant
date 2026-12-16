@@ -59,7 +59,7 @@ ws.say({
 })
 check('only the chosen sensors', values(deltas[0]), 'fridge=281.15,smoke=0')
 check('names and units sent', JSON.stringify(deltas[0].meta[0].value), JSON.stringify({ displayName: 'Fridge', units: 'K' }))
-check('status', status.pop(), '2 Home Assistant sensors in Signal K')
+check('status', status.pop(), '2 of 2 Home Assistant sensors in Signal K')
 ws.say({ type: 'event', event: { event_type: 'state_changed', data: { entity_id: 'sensor.fridge', new_state: state('sensor.fridge', '9', '°C') } } })
 check('change published, meta once', values(deltas[1]) + '|' + deltas[1].meta, 'fridge=282.15|undefined')
 ws.say({ type: 'event', event: { event_type: 'state_changed', data: { entity_id: 'sensor.from_signalk', new_state: state('sensor.from_signalk', '2') } } })
@@ -84,4 +84,29 @@ sockets[2].say({ type: 'result', id: sockets[2].last('config/entity_registry/lis
 sockets[2].say({ type: 'result', id: sockets[2].last('get_states').id, success: true, result: [state('sensor.fridge', '8', '°C')] })
 bridge.stop()
 check('stopping clears the values', values(deltas[deltas.length - 1]) + '|' + sockets[2].closed, 'fridge=null|true')
+// choosing sensors and paths
+const b2 = make(app, 'x', { WebSocketImpl: Socket, schedule: () => 1, cancel: () => {} })
+b2.load({ 'binary_sensor.smoke': { send: false } })
+b2.start({ url: 'http://{host}:8123/', token: 'T', integrations: 'tuya' })
+const s2 = sockets[sockets.length - 1]
+s2.say({ type: 'auth_ok' })
+s2.say({ type: 'result', id: s2.last('config/entity_registry/list').id, success: true, result: registry })
+deltas.length = 0
+s2.say({ type: 'result', id: s2.last('get_states').id, success: true, result: [state('sensor.fridge', '8', '\u00b0C', 'Fridge'), state('binary_sensor.smoke', 'off', undefined, 'Smoke')] })
+check('stored choice is honoured', values(deltas[0]) + '|' + status.pop(), 'fridge=281.15|1 of 2 Home Assistant sensors in Signal K')
+check('page list', b2.list().sensors.map((s) => s.name + ':' + s.send).join() + '|' + b2.list().connected, 'Fridge:true,Smoke:false|true')
+const refuses = (wanted) => { try { b2.choose(wanted); return 'accepted' } catch (e) { return 'refused' } }
+check('bad path refused', refuses({ 'sensor.fridge': { path: 'a b' } }), 'refused')
+check('steering path refused', refuses({ 'sensor.fridge': { path: 'navigation.headingTrue' } }), 'refused')
+check('same path twice refused', refuses({ 'sensor.fridge': { path: 'a.b' }, 'binary_sensor.smoke': { send: true, path: 'a.b' } }), 'refused')
+check('nothing changed after refusals', deltas.length, 1)
+const kept = b2.choose({ 'sensor.fridge': { send: true, path: 'environment.inside.refrigerator.temperature' }, 'binary_sensor.smoke': { send: true, path: '' }, 'sensor.unknown': { send: false } })
+check('only real choices kept', JSON.stringify(kept), JSON.stringify({ 'sensor.fridge': { path: 'environment.inside.refrigerator.temperature' } }))
+check('old path emptied', deltas[1].values.map((v) => v.path + '=' + v.value).join(), 'sensors.homeAssistant.fridge=null')
+check('new paths filled, with meta', deltas[2].values.map((v) => v.path + '=' + v.value).join() + '|' + deltas[2].meta.length,
+  'environment.inside.refrigerator.temperature=281.15,sensors.homeAssistant.smoke=0|2')
+b2.choose({ 'sensor.fridge': { send: false, path: 'environment.inside.refrigerator.temperature' } })
+check('unticked is emptied and stays quiet', deltas.length + '|' + values(deltas[3]), '4|temperature=null')
+b2.stop()
+
 process.exit(fail ? 1 : 0)

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Assistant sensors</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --accent: #18bcf2; --bad: #d33; }
+  body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 60rem; padding: 0 1rem 5rem; }
+  * { box-sizing: border-box; }
+  h1 { font-size: 1.3rem; }
+  .bar { position: sticky; top: 0; background: Canvas; padding: .6rem 0; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; border-bottom: 1px solid var(--line); }
+  input[type=search], input[type=text] { font: inherit; padding: .45rem; border: 1px solid var(--line); border-radius: .4rem; background: Field; color: FieldText; min-width: 0; }
+  input[type=search] { flex: 1 1 10rem; }
+  button { font: inherit; padding: .5rem 1.2rem; border: 0; border-radius: .4rem; background: var(--accent); color: #000; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  #message { flex-basis: 100%; margin: 0; }
+  #message.bad { color: var(--bad); }
+  .row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem .7rem; align-items: center; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+  .row input[type=checkbox] { width: 1.4rem; height: 1.4rem; }
+  .row input[type=text] { grid-column: 2 / 4; }
+  .value { opacity: .7; text-align: right; white-space: nowrap; }
+  .row.off .name, .row.off input[type=text], .row.off .value { opacity: .4; }
+</style>
+</head>
+<body>
+<h1>Home Assistant sensors in Signal K</h1>
+<div class="bar">
+  <input type="search" id="filter" placeholder="Filter">
+  <button id="save" disabled>Save</button>
+  <p id="message">Loading…</p>
+</div>
+<div id="list"></div>
+<div id="lists"></div>
+<script>
+  const api = '/plugins/signalk-home-assistant/sensors'
+  const list = document.getElementById('list')
+  const save = document.getElementById('save')
+  const message = document.getElementById('message')
+  const filter = document.getElementById('filter')
+  let rows = []
+
+  const say = (text, bad) => { message.textContent = text; message.className = bad ? 'bad' : '' }
+  const element = (tag, properties) => Object.assign(document.createElement(tag), properties)
+
+  function readable (s) {
+    if (s.value === null) return 'no value'
+    if (s.unit === 'K') return `${(s.value - 273.15).toFixed(1)} °C`
+    if (s.unit === 'ratio') return `${Math.round(s.value * 100)} %`
+    return `${s.value} ${s.unit}`.trim()
+  }
+
+  function show (data) {
+    const lists = document.getElementById('lists')
+    lists.replaceChildren(...Object.entries(data.suggestions).map(([unit, paths]) => {
+      const options = element('datalist', { id: `paths-${unit}` })
+      options.append(...paths.map((value) => element('option', { value })))
+      return options
+    }))
+    rows = data.sensors.map((s) => {
+      const row = element('div', { className: 'row' })
+      const send = element('input', { type: 'checkbox', checked: s.send, title: 'Copy into Signal K' })
+      const name = element('label', { className: 'name', textContent: s.name })
+      const value = element('span', { className: 'value', textContent: readable(s) })
+      const path = element('input', { type: 'text', value: s.path === s.defaultPath ? '' : s.path, placeholder: s.defaultPath, spellcheck: false, autocapitalize: 'off' })
+      path.setAttribute('aria-label', `Signal K path of ${s.name}`)
+      if (data.suggestions[s.unit]) path.setAttribute('list', `paths-${s.unit}`)
+      const paint = () => row.classList.toggle('off', !send.checked)
+      name.onclick = () => send.click()
+      send.onchange = () => { paint(); save.disabled = false }
+      path.oninput = () => { save.disabled = false }
+      paint()
+      row.append(send, name, value, path)
+      return { id: s.id, row, send, path, words: `${s.name} ${s.path}`.toLowerCase() }
+    })
+    list.replaceChildren(...rows.map((r) => r.row))
+    find()
+    save.disabled = true
+  }
+
+  function find () {
+    const words = filter.value.toLowerCase()
+    for (const r of rows) r.row.hidden = !r.words.includes(words)
+  }
+
+  async function call (options) {
+    const response = await fetch(api, { credentials: 'same-origin', ...options })
+    if (response.status === 401 || response.status === 403) throw new Error('Log in to Signal K as administrator, then reload this page.')
+    const body = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(body.error || `Signal K answered ${response.status}. Is the plugin enabled?`)
+    return body
+  }
+
+  const summary = (data) => {
+    if (!data.connected) return 'Not connected to Home Assistant: check the plugin settings, then reload.'
+    return `${data.sensors.filter((s) => s.send).length} of ${data.sensors.length} sensors in Signal K. An empty box keeps the path shown in grey.`
+  }
+
+  filter.oninput = find
+  save.onclick = async () => {
+    save.disabled = true
+    const choices = Object.fromEntries(rows.map((r) => [r.id, { send: r.send.checked, path: r.path.value.trim() }]))
+    try {
+      const data = await call({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ choices }) })
+      show(data)
+      say(`Saved. ${summary(data)}`)
+    } catch (e) {
+      save.disabled = false
+      say(e.message, true)
+    }
+  }
+
+  call().then((data) => { show(data); say(summary(data), !data.connected) }, (e) => say(e.message, true))
+</script>
+</body>
+</html>

@@ -1,3 +1,5 @@
+const fs = require('fs')
+const path = require('path')
 const http = require('http')
 const https = require('https')
 const sensorBridge = require('./sensors')
@@ -78,7 +80,7 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
         type: 'boolean',
         title: 'Copy Home Assistant sensors into Signal K',
         description:
-          'Sensors appear under sensors.homeAssistant and follow Home Assistant live. Read only: nothing is sent to any device.',
+          'Sensors follow Home Assistant live. Read only: nothing is sent to any device. To choose sensors and their Signal K paths, open /signalk-home-assistant/sensors.html',
         default: false
       },
       token: {
@@ -135,6 +137,36 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
     }
   }
 
+  const choicesFile = () => path.join(app.getDataDirPath(), 'sensors.json')
+
+  const storedChoices = () => {
+    try {
+      return JSON.parse(fs.readFileSync(choicesFile(), 'utf8'))
+    } catch (e) {
+      if (e.code !== 'ENOENT' && app.error) app.error(`Cannot read the sensor choices: ${e.message}`)
+      return {}
+    }
+  }
+
+  // Signal K only lets a logged in administrator reach these routes.
+  plugin.registerWithRouter = (router) => {
+    router.get('/sensors', (req, res) => res.json(sensors.list()))
+    router.post('/sensors', (req, res) => {
+      let chosen
+      try {
+        chosen = sensors.choose((req.body || {}).choices)
+      } catch (e) {
+        return res.status(400).json({ error: e.message })
+      }
+      try {
+        fs.writeFileSync(choicesFile(), JSON.stringify(chosen, null, 2))
+      } catch (e) {
+        return res.status(500).json({ error: `Applied, but not saved: ${e.message}` })
+      }
+      res.json(sensors.list())
+    })
+  }
+
   plugin.uiSchema = { token: { 'ui:widget': 'password' } }
 
   plugin.start = (options) => {
@@ -156,6 +188,7 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
     if (app.setPluginStatus) app.setPluginStatus(`Shortcut to ${url} ${page}`.trim())
     sensors.stop()
     if (options && options.sensors) {
+      sensors.load(storedChoices())
       sensors.start({ url, token: options.token, integrations: options.integrations || 'tuya, zha' })
     }
   }

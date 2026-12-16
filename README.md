@@ -81,6 +81,19 @@ on, so Signal K apps show them in your own units. On/off sensors are 1 or 0. A
 sensor Home Assistant cannot reach has no value, and so do all of them while the
 connection is down.
 
+### Choose sensors and paths
+
+Open `/signalk-home-assistant/sensors.html` on your Signal K server, logged in
+as administrator. Untick the sensors you do not want, and give any of the others
+the Signal K path you prefer, for example
+`environment.inside.refrigerator.temperature`. Common paths are suggested for
+each unit. Press **Save** and it applies at once. New sensors arrive ticked,
+under `sensors.homeAssistant`.
+
+Paths used to steer the boat or raise alarms (`navigation`, `steering`,
+`notifications`, wind and depth) are not accepted. If another source already
+writes to the path you choose, the two will take turns on it.
+
 It only reads. The token gives full access to Home Assistant and is kept in the
 plugin settings on the Signal K server, so it is also part of any backup of
 them. You can delete it in Home Assistant at any time. This option needs Node.js

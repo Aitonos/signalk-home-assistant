@@ -6,6 +6,27 @@ const REPEAT_MS = 60000
 const RETRY_FIRST_MS = 5000
 const RETRY_MAX_MS = 300000
 const DOMAINS = ['sensor', 'binary_sensor']
+const PATH = /^[A-Za-z0-9]+(\.[A-Za-z0-9]+)+$/
+// Paths that steer the boat or raise alarms: a cloud sensor must not feed them.
+const RESERVED = /^(navigation|steering|notifications|environment\.wind|environment\.depth)(\.|$)/
+
+// Common Signal K paths, offered by unit. Any other path can be typed.
+const INSIDE = ['', '.mainCabin', '.forwardCabin', '.engineRoom', '.refrigerator', '.freezer']
+const SUGGESTIONS = {
+  K: [
+    ...INSIDE.map((zone) => `environment.inside${zone}.temperature`),
+    'environment.outside.temperature', 'environment.water.temperature',
+    'electrical.batteries.house.temperature', 'electrical.batteries.start.temperature',
+    'propulsion.main.temperature'
+  ],
+  ratio: [
+    ...INSIDE.map((zone) => `environment.inside${zone}.relativeHumidity`),
+    'environment.outside.relativeHumidity'
+  ],
+  V: ['electrical.ac.shorePower.phase.single.lineNeutralVoltage'],
+  A: ['electrical.ac.shorePower.phase.single.current'],
+  W: ['electrical.ac.shorePower.phase.single.realPower']
+}
 
 // Home Assistant unit -> [Signal K unit, conversion to it]
 const UNITS = {
@@ -75,14 +96,19 @@ module.exports = (app, id, {
   let selected = new Set()
   const current = new Map() // entity id -> state object
   const described = new Set() // paths whose metadata was sent
+  let choices = {} // entity id -> { send: false } and/or { path }
+  let connected = false
+
+  const sends = (entityId) => !(choices[entityId] && choices[entityId].send === false)
+  const pathOf = (entityId) => (choices[entityId] && choices[entityId].path) || pathFor(entityId)
 
   const publish = (entityIds, clear = false) => {
     const values = []
     const meta = []
     for (const entityId of entityIds) {
       const state = current.get(entityId)
-      if (!state) continue
-      const path = pathFor(entityId)
+      if (!state || !sends(entityId)) continue
+      const path = pathOf(entityId)
       values.push({ path, value: clear ? null : convert(entityId, state) })
       if (!described.has(path)) {
         described.add(path)
@@ -94,6 +120,7 @@ module.exports = (app, id, {
   }
 
   const status = (text) => { if (app.setPluginStatus) app.setPluginStatus(text) }
+  const count = () => status(`${[...current.keys()].filter(sends).length} of ${current.size} Home Assistant sensors in Signal K`)
   const failure = (text) => { if (app.setPluginError) app.setPluginError(text) }
 
   function connect (url, token, integrations) {
@@ -111,6 +138,7 @@ module.exports = (app, id, {
     const drop = () => {
       if (socket !== ws) return
       socket = undefined
+      connected = false
       cancel(repeatTimer)
       // Say "no value" rather than leave the last reading looking current.
       publish([...current.keys()], true)
@@ -172,8 +200,9 @@ module.exports = (app, id, {
           for (const state of message.result) {
             if (selected.has(state.entity_id)) current.set(state.entity_id, state)
           }
+          connected = true
           publish([...current.keys()])
-          status(`${current.size} Home Assistant sensors in Signal K`)
+          count()
         }
       } else if (message.type === 'event') {
         const { event_type: type, data } = message.event
@@ -194,7 +223,65 @@ module.exports = (app, id, {
     ws.onclose = drop
   }
 
+  // What the sensor page shows.
+  function list () {
+    const sensors = [...current.entries()].map(([entityId, state]) => {
+      const meta = metaFor(state)
+      return {
+        id: entityId,
+        name: meta.displayName || entityId,
+        value: convert(entityId, state),
+        unit: meta.units || '',
+        send: sends(entityId),
+        path: pathOf(entityId),
+        defaultPath: pathFor(entityId)
+      }
+    }).sort((a, b) => a.name.localeCompare(b.name))
+    return { connected, sensors, suggestions: SUGGESTIONS }
+  }
+
+  // Applies { entity id: { send, path } } for the listed sensors, all or none.
+  // Returns what to keep, so that only real choices are stored.
+  function choose (wanted) {
+    const next = { ...choices }
+    for (const entityId of Object.keys(wanted || {})) {
+      if (!current.has(entityId)) continue
+      const { send, path } = wanted[entityId] || {}
+      const chosen = {}
+      if (send === false) chosen.send = false
+      const custom = String(path || '').trim()
+      if (custom && custom !== pathFor(entityId)) {
+        if (custom.length > 200 || !PATH.test(custom)) throw new Error(`"${custom}" is not a Signal K path`)
+        if (RESERVED.test(custom)) throw new Error(`"${custom}" is reserved for the boat's own instruments and alarms`)
+        chosen.path = custom
+      }
+      if (Object.keys(chosen).length) next[entityId] = chosen
+      else delete next[entityId]
+    }
+    const taken = new Map()
+    for (const entityId of current.keys()) {
+      const choice = next[entityId] || {}
+      if (choice.send === false) continue
+      const path = choice.path || pathFor(entityId)
+      if (taken.has(path)) throw new Error(`"${path}" is chosen for two sensors`)
+      taken.set(path, entityId)
+    }
+    const changed = [...current.keys()].filter((entityId) => {
+      const choice = next[entityId] || {}
+      return (choice.send !== false) !== sends(entityId) || (choice.path || pathFor(entityId)) !== pathOf(entityId)
+    })
+    publish(changed, true) // empty the paths they are leaving
+    choices = next
+    changed.forEach((entityId) => described.delete(pathOf(entityId)))
+    publish(changed)
+    if (connected) count()
+    return next
+  }
+
   return {
+    list,
+    choose,
+    load (stored) { choices = stored || {} },
     start ({ url, token, integrations }) {
       this.stop()
       if (!WebSocketImpl) return failure('Copying sensors needs Node.js 22 or later')
@@ -212,6 +299,7 @@ module.exports = (app, id, {
     },
     stop () {
       stopped = true
+      connected = false
       cancel(retryTimer)
       cancel(repeatTimer)
       const ws = socket
