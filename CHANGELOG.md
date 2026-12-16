@@ -7,6 +7,7 @@
 - The Plugin Config page lists the sensors: choose which are copied and the
   Signal K path of each one, or select and deselect them all.
 - Sensor names read "Device: Sensor".
+- Sensor copying reconnects after Home Assistant restarts.
 - Needs Node.js 22 or later for that option.
 
 ## 0.2.1 - 2026-12-14

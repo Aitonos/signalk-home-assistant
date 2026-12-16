@@ -138,4 +138,27 @@ s5.say({ type: 'result', id: s5.last('get_states').id, success: true, result: [s
 check('name shown with the device apart', b5.list().sensors[0].name, 'Cooler: Temperature')
 b5.stop()
 
-process.exit(fail ? 1 : 0)
+// Node 22 gives only an error for a failed connection, and nothing at all from
+// a server that never speaks
+const lost = []
+const b6 = make(app, 'x', { WebSocketImpl: Socket, schedule: (f, ms) => { lost.push({ f, ms }); return lost.length }, cancel: () => {} })
+b6.start({ url: 'http://{host}:8123/', token: 'T', integrations: 'tuya' })
+let n = sockets.length
+sockets[n - 1].onerror({})
+check('error alone schedules a retry', lost[lost.length - 1].ms, 5000)
+lost[lost.length - 1].f()
+check('it connects again', sockets.length, n + 1)
+check('a connection has a time limit', lost[lost.length - 1].ms, 30000)
+lost[lost.length - 1].f()
+check('silent server is dropped and retried', sockets[n].closed + '|' + lost[lost.length - 1].ms, 'true|10000')
+b6.stop()
+
+// the real WebSocket of this Node, against a closed port
+const real = []
+const b7 = make({ setPluginError: () => {} }, 'x', { schedule: (f, ms) => { real.push(ms); return real.length }, cancel: () => {} })
+b7.start({ url: 'http://127.0.0.1:59999/', token: 'T', integrations: 'tuya' })
+setTimeout(() => {
+  if (globalThis.WebSocket) check('real failed connection is retried', real.includes(5000), true)
+  b7.stop()
+  process.exit(fail ? 1 : 0)
+}, 3000)

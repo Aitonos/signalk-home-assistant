@@ -4,7 +4,8 @@
 const PREFIX = 'sensors.homeAssistant.'
 const REPEAT_MS = 60000
 const RETRY_FIRST_MS = 5000
-const RETRY_MAX_MS = 300000
+const RETRY_MAX_MS = 60000
+const CONNECT_MS = 30000
 const DOMAINS = ['sensor', 'binary_sensor']
 const PATH = /^[A-Za-z0-9]+(\.[A-Za-z0-9]+)+$/
 // Paths that steer the boat or raise alarms: a cloud sensor must not feed them.
@@ -194,9 +195,11 @@ module.exports = (app, id, {
         // Retrying a bad token would get this address banned by Home Assistant.
         stopped = true
         socket = undefined
+        cancel(repeatTimer)
         ws.close()
         failure('Home Assistant rejected the access token. Paste a new one and save.')
       } else if (message.type === 'auth_ok') {
+        cancel(repeatTimer)
         ask('subscribe_events', { event_type: 'state_changed' })
         ask('subscribe_events', { event_type: 'entity_registry_updated' })
         ask('subscribe_events', { event_type: 'device_registry_updated' })
@@ -246,8 +249,14 @@ module.exports = (app, id, {
         }
       }
     }
-    ws.onerror = () => {}
+    // Node 22 reports a failed connection as an error only, with no close.
+    ws.onerror = drop
     ws.onclose = drop
+    // Nor does it give up on a server that accepts and then says nothing.
+    repeatTimer = schedule(() => {
+      ws.close()
+      drop()
+    }, CONNECT_MS)
   }
 
   // What the sensor page shows.
