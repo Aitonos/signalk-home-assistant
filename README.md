@@ -92,6 +92,8 @@ ticked, under `sensors.homeAssistant`.
 Each sensor also has a name box. What you type is the name Signal K and the
 apps that read it show, and the one used in alarm messages. An empty box keeps
 the automatic "Device: Sensor" name. Home Assistant is not changed.
+Both boxes start filled in, ready to edit, and the ↺ button next to each one
+puts the default back. To see the suggested paths, empty the path box.
 
 ### Alarms
 

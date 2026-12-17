@@ -56,9 +56,10 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
         setChanged(true)
       }
 
-      // What is stored for a sensor: automatic name and path are left empty.
+      // The boxes hold the whole text, so it can be edited. The plugin stores
+      // nothing for a name or path that is empty or left at its default.
       var asStored = function (s) {
-        return { send: s.send, alarm: s.alarm, name: s.name === s.defaultName ? '' : s.name, path: s.path === s.defaultPath ? '' : s.path }
+        return { send: s.send, alarm: s.alarm, name: s.name, path: s.path }
       }
 
       var choose = function (sensor, key, value) {
@@ -101,6 +102,15 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
           help && h('div', { className: 'form-text' }, help))
       }
 
+      // A text box with a button that puts its default text back.
+      var box = function (s, key, standard, disabled, extra) {
+        var now = choices[s.id] || asStored(s)
+        var what = key === 'name' ? 'name' : 'Signal K path'
+        return h('div', { className: 'input-group input-group-sm mt-1' },
+          h('input', Object.assign({ className: 'form-control', type: 'text', 'aria-label': what + ' of ' + s.defaultName, title: what, value: now[key], placeholder: standard, disabled: disabled, onChange: function (e) { choose(s, key, e.target.value) } }, extra)),
+          h('button', { type: 'button', className: 'btn btn-outline-secondary', 'aria-label': 'Default ' + what + ' of ' + s.defaultName, title: 'Back to the default ' + what, disabled: disabled || now[key] === standard, onClick: function () { choose(s, key, standard) } }, '\u21ba'))
+      }
+
       var row = function (s) {
         var now = choices[s.id] || asStored(s)
         return h('div', { key: s.id, className: 'border-bottom py-2' },
@@ -113,10 +123,8 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
               h('label', { className: 'form-check-label', htmlFor: 'ha-alarm-' + s.id }, 'Alarm when on')),
             h('span', { className: 'text-secondary text-nowrap' }, readable(s))),
           h('div', { className: 'row g-1' },
-            h('div', { className: 'col-sm-5' },
-              h('input', { className: 'form-control form-control-sm mt-1', type: 'text', 'aria-label': 'Name of ' + s.defaultName, title: 'Name', value: now.name, placeholder: s.defaultName, maxLength: 100, disabled: !now.send && !now.alarm, onChange: function (e) { choose(s, 'name', e.target.value) } })),
-            h('div', { className: 'col-sm-7' },
-              h('input', { className: 'form-control form-control-sm mt-1', type: 'text', 'aria-label': 'Signal K path of ' + s.defaultName, title: 'Signal K path', value: now.path, placeholder: s.defaultPath, disabled: !now.send, spellCheck: false, autoCapitalize: 'off', list: data.suggestions[s.unit] ? 'ha-paths-' + s.unit : undefined, onChange: function (e) { choose(s, 'path', e.target.value) } }))))
+            h('div', { className: 'col-sm-5' }, box(s, 'name', s.defaultName, !now.send && !now.alarm, { maxLength: 100 })),
+            h('div', { className: 'col-sm-7' }, box(s, 'path', s.defaultPath, !now.send, { spellCheck: false, autoCapitalize: 'off', list: data.suggestions[s.unit] ? 'ha-paths-' + s.unit : undefined }))))
       }
 
       var sensorList = function () {
@@ -135,7 +143,7 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
           h('input', { id: 'ha-all', className: 'form-check-input', type: 'checkbox', checked: all, disabled: !shown.length, ref: function (box) { if (box) box.indeterminate = on > 0 && !all }, onChange: function () { shown.forEach(function (s) { choose(s, 'send', !all) }) } }),
           h('label', { className: 'form-check-label fw-bold', htmlFor: 'ha-all' }, (all ? 'Deselect all' : 'Select all') + (words ? ' shown' : '')))
         return h(React.Fragment, null,
-          h('p', null, sent + ' of ' + data.sensors.length + ' sensors go to Signal K. Each one has a name and a Signal K path: an empty box keeps the one shown in grey.'),
+          h('p', null, sent + ' of ' + data.sensors.length + ' sensors go to Signal K. You can edit the name and the Signal K path of each one; \u21ba puts the default back.'),
           h('input', { className: 'form-control mb-2', type: 'search', placeholder: 'Filter sensors', value: filter, onChange: function (e) { setFilter(e.target.value) } }),
           toggleAll,
           shown.map(row),
