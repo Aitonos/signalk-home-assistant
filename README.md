@@ -1,7 +1,18 @@
-# Home Assistant shortcut for Signal K
+# Home Assistant for Signal K
 
-Adds **Home Assistant** to the Signal K **Webapps** menu. Tap it and Home
-Assistant opens. It can also warn you if Home Assistant stops responding.
+Puts Home Assistant and Signal K to work together:
+
+- **Shortcut.** **Home Assistant** appears in the Signal K **Webapps** menu: tap
+  it and Home Assistant opens.
+- **Watchdog.** A warning if Home Assistant stops responding.
+- **Sensors in Signal K.** Temperature, humidity, battery, power, smoke, water
+  and any other sensor of Home Assistant, live in KIP or any other Signal K app.
+  You choose which ones, and the name and path of each.
+- **Alarms.** A smoke, gas or water sensor that turns on raises a Signal K alarm,
+  which a notification plugin can send to your phone.
+
+Only the shortcut is active after installing. The rest is off until you switch it
+on.
 
 ## What you need
 
@@ -19,7 +30,8 @@ System is a whole operating system, so it needs a machine of its own.
 Optional: to see your boat data inside Home Assistant you also need something
 that brings it there, such as the
 [Signal K integration for Home Assistant](https://github.com/msallin/signalk-ha).
-It is a separate project; this shortcut does not move any data.
+It is a separate project. This plugin works in the other direction only: from
+Home Assistant into Signal K.
 
 ## Use
 
@@ -29,7 +41,7 @@ If Home Assistant does not answer, the page says so and shows the address it
 tried, with **Try again** and **Open anyway**.
 
 To open one dashboard instead of the home page, fill in **Page to open** in
-*Server → Plugin Config → Home Assistant shortcut*: go to the dashboard in Home
+*Server → Plugin Config → Home Assistant*: go to the dashboard in Home
 Assistant and copy what comes after the port in the address bar, for example
 `dashboard-boat/overview`.
 
@@ -42,7 +54,7 @@ By default it opens port 8123 on the same host you use for Signal K, so one
 shortcut works whether you reach the boat by name or by IP address.
 
 If Home Assistant runs on another machine or port, set its address in
-*Server → Plugin Config → Home Assistant shortcut*, for example
+*Server → Plugin Config → Home Assistant*, for example
 `http://homeassistant.local:8123/`. `{host}` in the address is replaced by the
 host name you opened Signal K with.
 
@@ -83,7 +95,7 @@ connection is down.
 
 ### Choose sensors and paths
 
-The sensors are listed in *Server → Plugin Config → Home Assistant shortcut*.
+The sensors are listed in *Server → Plugin Config → Home Assistant*.
 Untick the ones you do not want, and give any of the others the Signal K path
 you prefer, for example `environment.inside.refrigerator.temperature`. Common
 paths are suggested for each unit. **Save** applies at once. New sensors arrive
@@ -91,7 +103,7 @@ ticked, under `sensors.homeAssistant`.
 
 Each sensor also has a name box. What you type is the name Signal K and the
 apps that read it show, and the one used in alarm messages. An empty box keeps
-the automatic "Device: Sensor" name. Home Assistant is not changed.
+the automatic "Device: Sensor" name. Nothing is changed in Home Assistant.
 Both boxes start filled in, ready to edit, and the ↺ button next to each one
 puts the default back. To see the suggested paths, empty the path box.
 

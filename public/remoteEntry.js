@@ -10,6 +10,7 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
 
     function readable (s) {
       if (s.value === null) return 'no value'
+      if (s.binary) return s.value ? 'on' : 'off'
       if (s.unit === 'K') return (s.value - 273.15).toFixed(1) + ' °C'
       if (s.unit === 'ratio') return Math.round(s.value * 100) + ' %'
       return (s.value + ' ' + s.unit).trim()
@@ -72,16 +73,22 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
       var save = async function () {
         setMessage({ text: 'Saving…' })
         try {
+          var refused
           if (Object.keys(choices).length) {
-            var body = await call({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ choices }) })
-            setData(body)
-            setChoices({})
+            try {
+              var body = await call({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ choices }) })
+              setData(body)
+              setChoices({})
+            } catch (e) {
+              refused = e // the settings are still saved: they may be the cure
+            }
           }
           if (changed) {
             await props.save(settings)
             setChanged(false)
             setReload(function (n) { return n + 1 })
           }
+          if (refused) throw refused
           setMessage({ text: 'Saved.' })
         } catch (e) {
           setMessage({ text: e.message, bad: true })

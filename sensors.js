@@ -115,7 +115,12 @@ module.exports = (app, id, {
   let connected = false
 
   const sends = (entityId) => !(choices[entityId] && choices[entityId].send === false)
-  const pathOf = (entityId) => (choices[entityId] && choices[entityId].path) || pathFor(entityId)
+  // A sensor and a binary sensor may share their Home Assistant id.
+  const defaultPath = (entityId) => {
+    const [domain, object] = entityId.split('.')
+    return pathFor(entityId) + (domain === 'binary_sensor' && selected.has(`sensor.${object}`) ? 'Binary' : '')
+  }
+  const pathOf = (entityId) => (choices[entityId] && choices[entityId].path) || defaultPath(entityId)
   const givenName = (entityId) => (choices[entityId] && choices[entityId].name) || ''
   const autoName = (entityId, state) => metaFor(state, deviceOf.get(entityId)).displayName || entityId
   const nameOf = (entityId, state) => givenName(entityId) || autoName(entityId, state)
@@ -312,7 +317,7 @@ module.exports = (app, id, {
         binary: entityId.startsWith('binary_sensor.'),
         alarm: !!(choices[entityId] && choices[entityId].alarm),
         path: pathOf(entityId),
-        defaultPath: pathFor(entityId)
+        defaultPath: defaultPath(entityId)
       }
     }).sort((a, b) => a.name.localeCompare(b.name))
     return { connected, sensors, suggestions: SUGGESTIONS }
@@ -321,6 +326,8 @@ module.exports = (app, id, {
   // Applies { entity id: { send, alarm, path, name } } for the listed sensors, all or none.
   // Returns what to keep, so that only real choices are stored.
   function choose (wanted) {
+    // Without the sensors there is nothing to check the choices against.
+    if (!connected) throw new Error('Not connected to Home Assistant, so the sensor choices were not saved')
     const next = { ...choices }
     for (const entityId of Object.keys(wanted || {})) {
       if (!current.has(entityId)) continue
@@ -332,7 +339,7 @@ module.exports = (app, id, {
       const given = tidy(name).slice(0, 100)
       if (given && given !== autoName(entityId, current.get(entityId))) chosen.name = given
       const custom = String(path || '').trim()
-      if (custom && custom !== pathFor(entityId)) {
+      if (custom && custom !== defaultPath(entityId)) {
         if (custom.length > 200 || !PATH.test(custom)) throw new Error(`"${custom}" is not a Signal K path`)
         if (RESERVED.test(custom)) throw new Error(`"${custom}" is reserved for the boat's own instruments and alarms`)
         chosen.path = custom
@@ -344,13 +351,13 @@ module.exports = (app, id, {
     for (const entityId of current.keys()) {
       const choice = next[entityId] || {}
       if (choice.send === false) continue
-      const path = choice.path || pathFor(entityId)
+      const path = choice.path || defaultPath(entityId)
       if (taken.has(path)) throw new Error(`"${path}" is chosen for two sensors`)
       taken.set(path, entityId)
     }
     const changed = [...current.keys()].filter((entityId) => {
       const choice = next[entityId] || {}
-      return (choice.send !== false) !== sends(entityId) || (choice.path || pathFor(entityId)) !== pathOf(entityId)
+      return (choice.send !== false) !== sends(entityId) || (choice.path || defaultPath(entityId)) !== pathOf(entityId)
     })
     const renamed = [...current.keys()].filter((entityId) => ((next[entityId] || {}).name || '') !== givenName(entityId))
     publish(changed, true) // empty the paths they are leaving
@@ -360,7 +367,7 @@ module.exports = (app, id, {
     publish(touched)
     renamed.filter((entityId) => raised.has(entityId)).forEach((entityId) => raised.set(entityId, nameOf(entityId, current.get(entityId))))
     watchAlarms([...current.keys()])
-    if (connected) count()
+    count()
     return next
   }
 

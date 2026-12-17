@@ -35,8 +35,8 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
 
   const plugin = {
     id: 'signalk-home-assistant',
-    name: 'Home Assistant shortcut',
-    description: 'Opens Home Assistant from the Signal K Webapps menu'
+    name: 'Home Assistant',
+    description: 'Opens Home Assistant from Signal K, brings its sensors into Signal K and raises alarms from them'
   }
 
   plugin.schema = {
@@ -159,7 +159,9 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
         return res.status(400).json({ error: e.message })
       }
       try {
-        fs.writeFileSync(choicesFile(), JSON.stringify(chosen, null, 2))
+        // Written aside and renamed: a power cut must not lose the choices.
+        fs.writeFileSync(`${choicesFile()}.new`, JSON.stringify(chosen, null, 2))
+        fs.renameSync(`${choicesFile()}.new`, choicesFile())
       } catch (e) {
         return res.status(500).json({ error: `Applied, but not saved: ${e.message}` })
       }

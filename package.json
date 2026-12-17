@@ -1,7 +1,7 @@
 {
   "name": "signalk-home-assistant",
   "version": "0.3.0",
-  "description": "A Home Assistant shortcut in the Signal K Webapps menu, with an optional copy of its sensors into Signal K",
+  "description": "Home Assistant for Signal K: a shortcut and watchdog, its sensors in Signal K with names and paths you choose, and alarms from smoke, gas or water sensors",
   "main": "index.js",
   "keywords": [
     "signalk-node-server-plugin",
@@ -24,7 +24,8 @@
     "screenshots": [
       "./screenshots/1_webapps.jpg",
       "./screenshots/2_open.jpg",
-      "./screenshots/3_not_responding.jpg"
+      "./screenshots/3_not_responding.jpg",
+      "./screenshots/4_sensors.png"
     ]
   },
   "files": [

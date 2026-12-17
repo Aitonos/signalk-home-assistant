@@ -1,16 +1,22 @@
 # Changelog
 
-## 0.3.0 - unreleased
+## 0.3.0 - 2026-12-17
 
-- Optional copy of Home Assistant sensors into Signal K, under
-  `sensors.homeAssistant`, in Signal K units. Read only, off by default.
-- The Plugin Config page lists the sensors: choose which are copied and the
-  Signal K path of each one, or select and deselect them all.
-- Sensor names read "Device: Sensor", and each sensor can be given its own.
-- Sensor copying reconnects after Home Assistant restarts.
-- Any on/off sensor can raise a Signal K alarm when it turns on, for
-  notification plugins to forward.
-- Needs Node.js 22 or later for that option.
+No longer just a shortcut: the plugin now brings Home Assistant sensors into
+Signal K. Everything new is off until you switch it on.
+
+- **Sensors in Signal K.** Home Assistant sensors and binary sensors appear live
+  under `sensors.homeAssistant`, in Signal K units, ready for KIP or any other
+  Signal K app. It only reads: nothing is sent to any device.
+- **You choose.** The Plugin Config page lists the sensors: tick the ones to
+  copy, one by one or all at once, and edit the name and the Signal K path of
+  each. A button next to each box puts the default back.
+- **Alarms.** Any on/off sensor, such as smoke, gas or water, can raise a Signal K
+  alarm when it turns on, for notification plugins such as Alert Center to
+  forward.
+- The connection comes back by itself after Home Assistant restarts.
+- The plugin is now called **Home Assistant** in the Plugin Config page.
+- Copying sensors needs Node.js 22 or later, and a Home Assistant access token.
 
 ## 0.2.1 - 2026-12-14
 

@@ -200,6 +200,20 @@ check('a page without names keeps them', b9.choose({ 'sensor.fridge': { send: tr
 check('emptying goes back to the automatic name', JSON.stringify(b9.choose({ 'sensor.fridge': { name: '' } })['sensor.fridge']) + '|' + names(deltas[deltas.length - 1]), 'undefined|Fridge')
 b9.stop()
 
+// a sensor and a binary sensor with the same id, and choosing while offline
+const b10 = make(app, 'x', { WebSocketImpl: Socket, schedule: () => 1, cancel: () => {} })
+b10.start({ url: 'http://{host}:8123/', token: 'T', integrations: 'tuya' })
+const s10 = sockets[sockets.length - 1]
+let offline = ''
+try { b10.choose({ 'sensor.door': { send: false } }) } catch (e) { offline = 'refused' }
+check('choices are refused while not connected', offline, 'refused')
+s10.say({ type: 'auth_ok' })
+s10.say({ type: 'result', id: s10.last('config/entity_registry/list').id, success: true, result: [{ entity_id: 'sensor.door', platform: 'tuya' }, { entity_id: 'binary_sensor.door', platform: 'tuya' }] })
+s10.say({ type: 'result', id: s10.last('get_states').id, success: true, result: [state('sensor.door', '1'), state('binary_sensor.door', 'off')] })
+check('the two get different paths', b10.list().sensors.map((s) => s.path.split('.').pop()).sort().join(), 'door,doorBinary')
+check('and their choices can be saved', JSON.stringify(b10.choose({ 'binary_sensor.door': { send: true, path: 'sensors.homeAssistant.doorBinary' } })), '{}')
+b10.stop()
+
 // the real WebSocket of this Node, against a closed port
 const real = []
 const b7 = make({ setPluginError: () => {} }, 'x', { schedule: (f, ms) => { real.push(ms); return real.length }, cancel: () => {} })
