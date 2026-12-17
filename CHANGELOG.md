@@ -6,7 +6,7 @@
   `sensors.homeAssistant`, in Signal K units. Read only, off by default.
 - The Plugin Config page lists the sensors: choose which are copied and the
   Signal K path of each one, or select and deselect them all.
-- Sensor names read "Device: Sensor".
+- Sensor names read "Device: Sensor", and each sensor can be given its own.
 - Sensor copying reconnects after Home Assistant restarts.
 - Any on/off sensor can raise a Signal K alarm when it turns on, for
   notification plugins to forward.

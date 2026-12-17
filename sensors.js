@@ -111,11 +111,14 @@ module.exports = (app, id, {
   const current = new Map() // entity id -> state object
   const described = new Set() // paths whose metadata was sent
   const raised = new Map() // entity id -> name, for the alarms now active
-  let choices = {} // entity id -> { send: false } and/or { path }
+  let choices = {} // entity id -> { send: false }, { alarm }, { path } and/or { name }
   let connected = false
 
   const sends = (entityId) => !(choices[entityId] && choices[entityId].send === false)
   const pathOf = (entityId) => (choices[entityId] && choices[entityId].path) || pathFor(entityId)
+  const givenName = (entityId) => (choices[entityId] && choices[entityId].name) || ''
+  const autoName = (entityId, state) => metaFor(state, deviceOf.get(entityId)).displayName || entityId
+  const nameOf = (entityId, state) => givenName(entityId) || autoName(entityId, state)
 
   const publish = (entityIds, clear = false) => {
     const values = []
@@ -127,7 +130,7 @@ module.exports = (app, id, {
       values.push({ path, value: clear ? null : convert(entityId, state) })
       if (!described.has(path)) {
         described.add(path)
-        meta.push({ path, value: metaFor(state, deviceOf.get(entityId)) })
+        meta.push({ path, value: { ...metaFor(state, deviceOf.get(entityId)), displayName: nameOf(entityId, state) } })
       }
     }
     if (!values.length) return
@@ -158,7 +161,7 @@ module.exports = (app, id, {
       if (raised.has(entityId) && !marked) clearAlarm(entityId, 'no longer watched')
       else if (!state || !marked) continue
       else if (state.state === 'on' && !raised.has(entityId)) {
-        const name = metaFor(state, deviceOf.get(entityId)).displayName || entityId
+        const name = nameOf(entityId, state)
         raised.set(entityId, name)
         notify(entityId, 'alarm', name)
       } else if (state.state === 'off' && raised.has(entityId)) clearAlarm(entityId, 'back to normal')
@@ -301,7 +304,8 @@ module.exports = (app, id, {
       const meta = metaFor(state, deviceOf.get(entityId))
       return {
         id: entityId,
-        name: meta.displayName || entityId,
+        name: nameOf(entityId, state),
+        defaultName: autoName(entityId, state),
         value: convert(entityId, state),
         unit: meta.units || '',
         send: sends(entityId),
@@ -314,16 +318,19 @@ module.exports = (app, id, {
     return { connected, sensors, suggestions: SUGGESTIONS }
   }
 
-  // Applies { entity id: { send, path } } for the listed sensors, all or none.
+  // Applies { entity id: { send, alarm, path, name } } for the listed sensors, all or none.
   // Returns what to keep, so that only real choices are stored.
   function choose (wanted) {
     const next = { ...choices }
     for (const entityId of Object.keys(wanted || {})) {
       if (!current.has(entityId)) continue
-      const { send, path, alarm } = wanted[entityId] || {}
+      // A page that does not know about names leaves them as they are.
+      const { send, path, alarm, name = givenName(entityId) } = wanted[entityId] || {}
       const chosen = {}
       if (send === false) chosen.send = false
       if (alarm === true && entityId.startsWith('binary_sensor.')) chosen.alarm = true
+      const given = tidy(name).slice(0, 100)
+      if (given && given !== autoName(entityId, current.get(entityId))) chosen.name = given
       const custom = String(path || '').trim()
       if (custom && custom !== pathFor(entityId)) {
         if (custom.length > 200 || !PATH.test(custom)) throw new Error(`"${custom}" is not a Signal K path`)
@@ -345,10 +352,13 @@ module.exports = (app, id, {
       const choice = next[entityId] || {}
       return (choice.send !== false) !== sends(entityId) || (choice.path || pathFor(entityId)) !== pathOf(entityId)
     })
+    const renamed = [...current.keys()].filter((entityId) => ((next[entityId] || {}).name || '') !== givenName(entityId))
     publish(changed, true) // empty the paths they are leaving
     choices = next
-    changed.forEach((entityId) => described.delete(pathOf(entityId)))
-    publish(changed)
+    const touched = [...new Set([...changed, ...renamed])]
+    touched.forEach((entityId) => described.delete(pathOf(entityId)))
+    publish(touched)
+    renamed.filter((entityId) => raised.has(entityId)).forEach((entityId) => raised.set(entityId, nameOf(entityId, current.get(entityId))))
     watchAlarms([...current.keys()])
     if (connected) count()
     return next

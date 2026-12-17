@@ -89,6 +89,10 @@ you prefer, for example `environment.inside.refrigerator.temperature`. Common
 paths are suggested for each unit. **Save** applies at once. New sensors arrive
 ticked, under `sensors.homeAssistant`.
 
+Each sensor also has a name box. What you type is the name Signal K and the
+apps that read it show, and the one used in alarm messages. An empty box keeps
+the automatic "Device: Sensor" name. Home Assistant is not changed.
+
 ### Alarms
 
 Tick **Alarm when on** next to a smoke, gas or water sensor. When it turns on,

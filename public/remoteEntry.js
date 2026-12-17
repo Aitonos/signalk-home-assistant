@@ -56,9 +56,14 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
         setChanged(true)
       }
 
+      // What is stored for a sensor: automatic name and path are left empty.
+      var asStored = function (s) {
+        return { send: s.send, alarm: s.alarm, name: s.name === s.defaultName ? '' : s.name, path: s.path === s.defaultPath ? '' : s.path }
+      }
+
       var choose = function (sensor, key, value) {
         setChoices(function (before) {
-          var now = before[sensor.id] || { send: sensor.send, alarm: sensor.alarm, path: sensor.path === sensor.defaultPath ? '' : sensor.path }
+          var now = before[sensor.id] || asStored(sensor)
           return Object.assign({}, before, { [sensor.id]: Object.assign({}, now, { [key]: value }) })
         })
       }
@@ -97,17 +102,21 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
       }
 
       var row = function (s) {
-        var now = choices[s.id] || { send: s.send, alarm: s.alarm, path: s.path === s.defaultPath ? '' : s.path }
+        var now = choices[s.id] || asStored(s)
         return h('div', { key: s.id, className: 'border-bottom py-2' },
           h('div', { className: 'd-flex justify-content-between gap-2' },
             h('div', { className: 'form-check' },
               h('input', { id: 'ha-send-' + s.id, className: 'form-check-input', type: 'checkbox', checked: now.send, onChange: function (e) { choose(s, 'send', e.target.checked) } }),
-              h('label', { className: 'form-check-label', htmlFor: 'ha-send-' + s.id }, s.name)),
+              h('label', { className: 'form-check-label', htmlFor: 'ha-send-' + s.id }, now.name || s.defaultName)),
             s.binary && h('div', { className: 'form-check ms-auto text-nowrap' },
               h('input', { id: 'ha-alarm-' + s.id, className: 'form-check-input', type: 'checkbox', checked: !!now.alarm, onChange: function (e) { choose(s, 'alarm', e.target.checked) } }),
               h('label', { className: 'form-check-label', htmlFor: 'ha-alarm-' + s.id }, 'Alarm when on')),
             h('span', { className: 'text-secondary text-nowrap' }, readable(s))),
-          h('input', { className: 'form-control form-control-sm mt-1', type: 'text', 'aria-label': 'Signal K path of ' + s.name, value: now.path, placeholder: s.defaultPath, disabled: !now.send, spellCheck: false, autoCapitalize: 'off', list: data.suggestions[s.unit] ? 'ha-paths-' + s.unit : undefined, onChange: function (e) { choose(s, 'path', e.target.value) } }))
+          h('div', { className: 'row g-1' },
+            h('div', { className: 'col-sm-5' },
+              h('input', { className: 'form-control form-control-sm mt-1', type: 'text', 'aria-label': 'Name of ' + s.defaultName, title: 'Name', value: now.name, placeholder: s.defaultName, maxLength: 100, disabled: !now.send && !now.alarm, onChange: function (e) { choose(s, 'name', e.target.value) } })),
+            h('div', { className: 'col-sm-7' },
+              h('input', { className: 'form-control form-control-sm mt-1', type: 'text', 'aria-label': 'Signal K path of ' + s.defaultName, title: 'Signal K path', value: now.path, placeholder: s.defaultPath, disabled: !now.send, spellCheck: false, autoCapitalize: 'off', list: data.suggestions[s.unit] ? 'ha-paths-' + s.unit : undefined, onChange: function (e) { choose(s, 'path', e.target.value) } }))))
       }
 
       var sensorList = function () {
@@ -119,14 +128,14 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
         }
         var words = filter.toLowerCase()
         var sent = data.sensors.filter(function (s) { return choices[s.id] ? choices[s.id].send : s.send }).length
-        var shown = data.sensors.filter(function (s) { return (s.name + ' ' + s.path).toLowerCase().includes(words) })
+        var shown = data.sensors.filter(function (s) { return (s.name + ' ' + s.defaultName + ' ' + s.path).toLowerCase().includes(words) })
         var on = shown.filter(function (s) { return choices[s.id] ? choices[s.id].send : s.send }).length
         var all = shown.length > 0 && on === shown.length
         var toggleAll = h('div', { className: 'form-check py-1' },
           h('input', { id: 'ha-all', className: 'form-check-input', type: 'checkbox', checked: all, disabled: !shown.length, ref: function (box) { if (box) box.indeterminate = on > 0 && !all }, onChange: function () { shown.forEach(function (s) { choose(s, 'send', !all) }) } }),
           h('label', { className: 'form-check-label fw-bold', htmlFor: 'ha-all' }, (all ? 'Deselect all' : 'Select all') + (words ? ' shown' : '')))
         return h(React.Fragment, null,
-          h('p', null, sent + ' of ' + data.sensors.length + ' sensors go to Signal K. An empty box keeps the path shown in grey.'),
+          h('p', null, sent + ' of ' + data.sensors.length + ' sensors go to Signal K. Each one has a name and a Signal K path: an empty box keeps the one shown in grey.'),
           h('input', { className: 'form-control mb-2', type: 'search', placeholder: 'Filter sensors', value: filter, onChange: function (e) { setFilter(e.target.value) } }),
           toggleAll,
           shown.map(row),

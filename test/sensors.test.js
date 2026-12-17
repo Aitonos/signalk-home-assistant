@@ -180,6 +180,26 @@ check('marking an active sensor raises at once', alarmsSent().slice(-1)[0], 'smo
 b8.stop()
 check('stopping clears it', alarmsSent().slice(-1)[0], 'smoke:normal')
 
+// own names
+const b9 = make(app, 'x', { WebSocketImpl: Socket, schedule: () => 1, cancel: () => {} })
+b9.load({ 'sensor.fridge': { name: 'Nevera' } })
+b9.start({ url: 'http://{host}:8123/', token: 'T', integrations: 'tuya' })
+const s9 = sockets[sockets.length - 1]
+s9.say({ type: 'auth_ok' })
+s9.say({ type: 'result', id: s9.last('config/entity_registry/list').id, success: true, result: registry })
+deltas.length = 0
+s9.say({ type: 'result', id: s9.last('get_states').id, success: true, result: [state('sensor.fridge', '8', '\u00b0C', 'Fridge'), state('binary_sensor.smoke', 'off', undefined, 'Smoke')] })
+const names = (d) => (d.meta || []).map((m) => m.value.displayName).join()
+check('stored name is sent', names(deltas[0]), 'Nevera,Smoke')
+check('page gets both names', b9.list().sensors.map((s) => s.name + '/' + s.defaultName).join(), 'Nevera/Fridge,Smoke/Smoke')
+b9.choose({ 'binary_sensor.smoke': { send: true, alarm: true, name: '  Humo   salon ' } })
+check('renaming sends the new name and value, nothing emptied', deltas.length + '|' + names(deltas[1]) + '|' + values(deltas[1]), '2|Humo salon|smoke=0')
+s9.say({ type: 'event', event: { event_type: 'state_changed', data: { entity_id: 'binary_sensor.smoke', new_state: state('binary_sensor.smoke', 'on', undefined, 'Smoke') } } })
+check('alarm uses the given name', deltas[deltas.length - 1].values[0].value.message, 'Humo salon')
+check('a page without names keeps them', b9.choose({ 'sensor.fridge': { send: true } })['sensor.fridge'].name, 'Nevera')
+check('emptying goes back to the automatic name', JSON.stringify(b9.choose({ 'sensor.fridge': { name: '' } })['sensor.fridge']) + '|' + names(deltas[deltas.length - 1]), 'undefined|Fridge')
+b9.stop()
+
 // the real WebSocket of this Node, against a closed port
 const real = []
 const b7 = make({ setPluginError: () => {} }, 'x', { schedule: (f, ms) => { real.push(ms); return real.length }, cancel: () => {} })
