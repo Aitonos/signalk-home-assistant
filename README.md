@@ -45,7 +45,8 @@ To open one dashboard instead of the home page, fill in **Page to open** in
 Assistant and copy what comes after the port in the address bar, for example
 `dashboard-boat/overview`.
 
-Signal K opens web apps in the same tab. Tick **Open in a new window** to keep
+Signal K opens web apps in the same tab. Tick **Open in a new window**, next to
+**Page to open**, to keep
 Signal K where it is: Home Assistant opens beside it, though your browser may
 not switch to it by itself. If the browser blocks the pop-up you get a button to
 tap; allow pop-ups for Signal K to skip that step.
@@ -98,8 +99,8 @@ your profile, then **Security**, **Long-lived access tokens**, **Create token**,
 and paste it in block A of the plugin settings, with the address and the page.
 
 The sensors and binary sensors of the integrations you tick appear under
-`sensors.homeAssistant`, named after their Home Assistant id. **Integrations to
-copy** is a folded list of the integrations of your devices, such as Tuya or
+`sensors.homeAssistant`, named after their Home Assistant id. **Integrations to be
+copied** is a folded list of the integrations of your devices, such as Tuya or
 Zigbee (ZHA), each with its number of sensors. By default it copies `tuya` and
 `zha`. The integrations that bring Signal K data into Home Assistant (`signalk_ha`,
 `rest`, `template`) are not offered, because copying them would send the data
@@ -111,10 +112,12 @@ connection is down.
 
 ### Choose sensors and paths
 
-The settings page has three blocks that start folded (click anywhere on a title to open it), and the installed version at the top: **A. Shortcut and connection**
-(address, page, token), **B. Sensor integrations into Signal K** and **C. List of sensors**. The list is in *Server → Plugin Config → Home
-Assistant*, in numbered blocks, one for each Home Assistant device, so that what
-a device offers is chosen together: a temperature probe may give its temperature
+The settings page, in *Server → Plugin Config → Home Assistant*, shows the
+installed version at the top and has three blocks that start folded (click
+anywhere on a title to open it): **A. Shortcut and connection** (address, page,
+token), **B. Sensor integrations into Signal K** and **C. List of sensors**. The
+list has numbered blocks, one for each Home Assistant device, so that what a
+device offers is chosen together: a temperature probe may give its temperature
 and battery but not its humidity, a smart plug its power but not its current.
 Each device is folded: unfold the ones you need. The box next to its name ticks
 all its sensors, and the list shows when something inside is ticked.
@@ -122,8 +125,8 @@ all its sensors, and the list shows when something inside is ticked.
 Each device shows where it comes from (Tuya, Zigbee (ZHA)...) and **Last
 update**, when Home Assistant last updated a value of it (not always the last
 time the device spoke). Unfolded, it shows its make and model, its ID, serial
-number and version when Home Assistant has them. **Open in Home Assistant** goes to the device's page
-there, where you can rename, disable or delete it. A filter unfolds the devices
+number and version when Home Assistant has them. **Open in Home Assistant** goes
+to the device's page there, where you can rename, disable or delete it. A filter unfolds the devices
 it finds.
 
 **New sensors start unticked**: only what you tick goes to Signal K, under
