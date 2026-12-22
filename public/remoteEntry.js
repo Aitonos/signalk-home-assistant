@@ -42,7 +42,7 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
       var [reload, setReload] = React.useState(0)
       var [open, setOpen] = React.useState({}) // sensors whose name and path boxes are shown
       var [openDevice, setOpenDevice] = React.useState({}) // devices that are unfolded
-      var [closed, setClosed] = React.useState({}) // sections that are folded
+      var [opened, setOpened] = React.useState({}) // sections that are unfolded; all start folded
       var [openIntegrations, setOpenIntegrations] = React.useState(false)
 
       var copying = !!(props.configuration && props.configuration.sensors)
@@ -147,24 +147,25 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
       var isSent = function (s) { return choices[s.id] ? choices[s.id].send : s.send }
 
       // A tick box that can also show "some of them".
-      var group = function (id, label, count, sentCount, onChange, bold) {
+      var group = function (id, label, count, sentCount, onChange, bold, quiet) {
         var all = count > 0 && sentCount === count
         return h('div', { className: 'form-check mb-0' },
-          h('input', { id: id, className: 'form-check-input', type: 'checkbox', checked: all, disabled: !count, ref: function (el) { if (el) el.indeterminate = sentCount > 0 && !all }, onChange: function () { onChange(!all) } }),
-          h('label', { className: 'form-check-label' + (bold ? ' fw-bold' : ''), htmlFor: id }, label))
+          h('input', { id: id, className: 'form-check-input', type: 'checkbox', 'aria-label': quiet ? label : undefined, checked: all, disabled: !count, ref: function (el) { if (el) el.indeterminate = sentCount > 0 && !all }, onChange: function () { onChange(!all) } }),
+          !quiet && h('label', { className: 'form-check-label' + (bold ? ' fw-bold' : ''), htmlFor: id }, label))
       }
 
       // A block that folds. The arrow button says whether it is open.
-      var arrow = function (isOpen, label, onClick) {
-        return h('button', { type: 'button', className: 'btn btn-sm btn-link p-0 text-decoration-none', 'aria-expanded': isOpen, 'aria-label': (isOpen ? 'Fold ' : 'Unfold ') + label, onClick: onClick }, isOpen ? '▾' : '▸')
+      // When given content, the whole of it is the button, not just the arrow.
+      var arrow = function (isOpen, label, onClick, content, extra) {
+        var props = { type: 'button', className: 'btn btn-sm btn-link p-0 text-decoration-none text-start' + (content ? ' d-flex flex-wrap align-items-baseline gap-2 ' + (extra || '') : ''), 'aria-expanded': isOpen, 'aria-label': (isOpen ? 'Fold ' : 'Unfold ') + label, onClick: onClick }
+        return h.apply(null, ['button', props, h('span', null, isOpen ? '▾' : '▸')].concat(content || []))
       }
 
       var section = function (key, title, body) {
-        var isOpen = !closed[key]
+        var isOpen = !!opened[key]
         return h('div', { key: key, className: 'border-top pt-2 mt-3' },
-          h('h5', { className: 'd-flex align-items-baseline gap-2' },
-            arrow(isOpen, title, function () { setClosed(function (before) { return Object.assign({}, before, { [key]: isOpen }) }) }),
-            title),
+          h('h5', { className: 'mb-2' },
+            arrow(isOpen, title, function () { setOpened(function (before) { return Object.assign({}, before, { [key]: !isOpen }) }) }, h('span', { className: 'h5 mb-0 text-body' }, title), 'w-100')),
           isOpen && body)
       }
 
@@ -208,12 +209,13 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
         var label = number + '. ' + (name || 'Other sensors')
         var facts = [[info.manufacturer, info.model].filter(Boolean).join(' '), info.id && 'ID ' + (info.id.length > 12 ? info.id.slice(0, 12) + '…' : info.id), info.serial && 'Serial ' + info.serial, info.version && 'Version ' + info.version].filter(Boolean).join(' · ')
         return h('div', { key: key || 'none', className: 'border-bottom py-2' },
-          h('div', { className: 'd-flex flex-wrap align-items-baseline gap-2' },
-            arrow(isOpen, label, function () { setOpenDevice(function (before) { return Object.assign({}, before, { [key || 'none']: !isOpen }) }) }),
-            group('ha-device-' + (key || 'none'), label, sensors.length, on, function (value) { sensors.forEach(function (s) { choose(s, 'send', value) }) }, on > 0),
-            info.integration && h('span', { className: 'badge text-bg-secondary fw-normal', title: 'Where Home Assistant gets this device from' }, nameOfIntegration(info.integration)),
-            h('span', { className: 'text-secondary small' }, on + ' of ' + sensors.length + ' sent'),
-            info.lastUpdate !== undefined && h('span', { className: 'text-secondary small ms-auto', title: 'When Home Assistant last updated a value of this device. It is not always the last time the device spoke.' }, 'Last update: ' + when(info.lastUpdate))),
+          h('div', { className: 'd-flex align-items-center gap-2' },
+            group('ha-device-' + (key || 'none'), label, sensors.length, on, function (value) { sensors.forEach(function (s) { choose(s, 'send', value) }) }, on > 0, true),
+            arrow(isOpen, label, function () { setOpenDevice(function (before) { return Object.assign({}, before, { [key || 'none']: !isOpen }) }) }, [
+              h('span', { className: 'text-body' + (on > 0 ? ' fw-bold' : '') }, label),
+              info.integration && h('span', { className: 'small border rounded px-2 text-secondary', title: 'Where Home Assistant gets this device from' }, nameOfIntegration(info.integration)),
+              h('span', { className: 'text-secondary small' }, on + ' of ' + sensors.length + ' sent'),
+              info.lastUpdate !== undefined && h('span', { className: 'text-secondary small ms-auto', title: 'When Home Assistant last updated a value of this device. It is not always the last time the device spoke.' }, 'Last update: ' + when(info.lastUpdate))], 'flex-grow-1 fs-6')),
           isOpen && h('div', null,
             (facts || key) && h('div', { className: 'small text-secondary ps-4 py-1' }, facts, facts && key ? ' · ' : '',
               key && h('a', { href: haBase() + '/config/devices/device/' + key, target: '_blank', rel: 'noopener' }, 'Open in Home Assistant')),
@@ -247,8 +249,7 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
         return h('div', { className: 'mb-3' },
           h('div', { className: 'form-label fw-bold' }, 'Integrations to be copied'),
           h('div', { className: 'd-flex align-items-baseline gap-2' },
-            arrow(isOpen, 'integrations to be copied', function () { setOpenIntegrations(!isOpen) }),
-            h('span', null, listed.length ? listed.map(nameOfIntegration).join(', ') : 'None'),
+            arrow(isOpen, 'integrations to be copied', function () { setOpenIntegrations(!isOpen) }, h('span', { className: 'text-body' }, listed.length ? listed.map(nameOfIntegration).join(', ') : 'None')),
             h('button', { type: 'button', className: 'btn btn-sm btn-link py-0', onClick: function () { setOpenIntegrations(!isOpen) } }, isOpen ? 'Done' : 'Change')),
           isOpen && h('div', { className: 'ps-4' },
             h('div', { className: 'form-text' }, 'Tick the integrations whose sensors you want in Signal K. The number is how many sensors each has in Home Assistant now.'),
@@ -298,11 +299,12 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
         h('span', { className: message.bad ? 'text-danger' : 'text-secondary', role: 'status' }, message.text))
 
       return h('div', null,
+        data && data.version && h('p', { className: 'text-secondary mb-0' }, 'Installed version: ' + data.version),
         section('shortcut', 'A. Shortcut and connection', h('div', null,
           field('url', 'Home Assistant address', 'The address you used to open Signal K replaces {host}, so the same shortcut works on the boat’s network and through a VPN.'),
           field('page', 'Page to open', 'Leave empty for the home page, or enter a dashboard, such as dashboard-boat/overview.'),
-          field('token', 'Home Assistant access token', 'Only needed to copy sensors (block B). In Home Assistant: your profile, Security, Long-lived access tokens. The token gives full access to Home Assistant and is stored on the Signal K server.', { type: 'password', autoComplete: 'new-password' }),
           tick('newWindow', 'Open in a new window'),
+          field('token', 'Home Assistant access token', 'Only needed to copy sensors (block B). In Home Assistant: your profile, Security, Long-lived access tokens. The token gives full access to Home Assistant and is stored on the Signal K server.', { type: 'password', autoComplete: 'new-password' }),
           tick('watchdog', 'Warn if Home Assistant stops responding', 'The Signal K server does the check. In this check, {host} means the server itself.'),
           settings.watchdog && field('watchdogMinutes', 'Minutes between checks', null, { type: 'number', min: 1 }))),
         section('sensors', 'B. Sensor integrations into Signal K', h('div', null,

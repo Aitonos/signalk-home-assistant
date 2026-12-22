@@ -165,7 +165,7 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
 
   // Signal K only lets a logged in administrator reach these routes.
   plugin.registerWithRouter = (router) => {
-    router.get('/sensors', (req, res) => res.json(sensors.list()))
+    router.get('/sensors', (req, res) => res.json({ version: require('./package.json').version, ...sensors.list() }))
     router.post('/sensors', (req, res) => {
       let chosen
       try {

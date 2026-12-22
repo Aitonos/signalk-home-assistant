@@ -22,6 +22,7 @@ const React = {
 const sensor = (id, name, extra) => Object.assign({ id, name, defaultName: name, value: 1, unit: '', send: true, alarm: false, binary: false, path: 'sensors.homeAssistant.' + id, defaultPath: 'sensors.homeAssistant.' + id, device: '', deviceId: '', otherSource: '' }, extra)
 const listed = {
   connected: true,
+  version: '0.4.0',
   suggestions: {},
   gone: [],
   sensors: [
@@ -80,18 +81,23 @@ const text = (node) => (node.children || []).map((c) => (typeof c === 'object' ?
 
   check('the list follows Home Assistant every ten seconds', delays.includes(10000), true)
   check('three blocks, lettered', render().filter((n) => n.type === 'h5').map((n) => text(n).replace(/^[\u25b8\u25be]/, '')).join('|'), 'A. Shortcut and connection|B. Sensor integrations into Signal K|C. List of sensors')
+  check('every block starts folded', render().some((n) => n.type === 'input') + '|' + render().filter((n) => n.props['aria-expanded'] === false).length, 'false|3')
+  check('the whole title is the button', render().filter((n) => n.type === 'button' && n.props['aria-label'] === 'Unfold A. Shortcut and connection').map(text).join().includes('A. Shortcut and connection'), true)
+  check('the installed version is shown at the top', render().some((n) => n.type === 'p' && text(n) === 'Installed version: 0.4.0'), true)
+  for (const title of ['A. Shortcut and connection', 'B. Sensor integrations into Signal K', 'C. List of sensors']) render().find((n) => n.props['aria-label'] === 'Unfold ' + title).props.onClick()
   check('field names are in bold', render().find((n) => n.props.htmlFor === 'ha-url').props.className, 'form-label fw-bold')
   check('devices are numbered in the order shown', render().filter((n) => n.props.id && n.props.id.startsWith('ha-device-')).map((n) => n.props.id).join(), 'ha-device-dP,ha-device-dS,ha-device-none')
-  check('the number is part of the label', labelFor(render(), 'ha-device-dP') + '|' + labelFor(render(), 'ha-device-dS') + '|' + labelFor(render(), 'ha-device-none'), '1. Probe|2. Smoke|3. Other sensors')
+  check('the number is part of the label', ['dP', 'dS', 'none'].map((k) => render().find((n) => n.props.id === 'ha-device-' + k).props['aria-label']).join('|'), '1. Probe|2. Smoke|3. Other sensors')
   check('a device shows how many of its sensors are sent', render().some((n) => n.type === 'span' && text(n) === '1 of 2 sent'), true)
-  check('a device that has something sent is in bold', render().find((n) => n.props.htmlFor === 'ha-device-dP').props.className + '|' + render().find((n) => n.props.htmlFor === 'ha-device-none').props.className, 'form-check-label fw-bold|form-check-label')
+  const nameClass = (l) => render().find((n) => n.props['aria-label'] === l).children.filter(Boolean)[1].props.className
+  check('a device that has something sent is in bold', nameClass('Unfold 1. Probe') + '|' + nameClass('Unfold 3. Other sensors'), 'text-body fw-bold|text-body')
   check('devices start folded', render().some((n) => n.props.id === 'ha-send-a'), false)
   check('the last update is shown', render().some((n) => n.type === 'span' && /^Last update: /.test(text(n)) && !/none/.test(text(n))), true)
   check('a device without update says none', render().some((n) => n.type === 'span' && text(n) === 'Last update: None'), true)
   render().find((n) => n.props['aria-label'] === 'Unfold 1. Probe').props.onClick()
   check('unfolding shows its sensors', render().some((n) => n.props.id === 'ha-send-a'), true)
   check('and what identifies it', render().some((n) => n.type === 'div' && n.props.className === 'small text-secondary ps-4 py-1' && text(n).startsWith('Acme T1 \u00b7 ID abcdef012345\u2026 \u00b7 Version 1.2')), true)
-  check('the device header names where it comes from', render().some((n) => n.type === 'span' && String(n.props.className).startsWith('badge') && text(n) === 'Tuya'), true)
+  check('the device header names where it comes from', render().some((n) => n.type === 'span' && String(n.props.className).includes('rounded') && text(n) === 'Tuya'), true)
   check('with a link to its page in Home Assistant', render().find((n) => n.type === 'a').props.href, 'http://localhost:8123/config/devices/device/dP')
   check('the path is shown for what is sent', render().some((n) => n.props.className === 'small text-secondary ps-4' && text(n) === 'sensors.homeAssistant.a'), true)
   render().find((n) => n.props['aria-label'] === 'Unfold 2. Smoke').props.onClick()
@@ -115,8 +121,8 @@ const text = (node) => (node.children || []).map((c) => (typeof c === 'object' ?
   check('a section folds', render().some((n) => n.props.type === 'search'), false)
   render().find((n) => n.props['aria-label'] === 'Unfold C. List of sensors').props.onClick()
   // the token sits with the address and the page
-  const order = render().filter((n) => n.props.htmlFor === 'ha-url' || n.props.htmlFor === 'ha-page' || n.props.htmlFor === 'ha-token' || n.props.id === 'ha-sensors').map((n) => n.props.htmlFor || n.props.id)
-  check('address, page and token come together, before the sensors', order.join(), 'ha-url,ha-page,ha-token,ha-sensors')
+  const order = render().filter((n) => n.props.htmlFor === 'ha-url' || n.props.htmlFor === 'ha-page' || n.props.htmlFor === 'ha-token' || n.props.id === 'ha-newWindow' || n.props.id === 'ha-sensors').map((n) => n.props.htmlFor || n.props.id)
+  check('address, page, new window and token come together, before the sensors', order.join(), 'ha-url,ha-page,ha-newWindow,ha-token,ha-sensors')
   // integrations found
   check('the integrations are folded, with what is ticked', render().some((n) => n.type === 'span' && text(n) === 'Tuya') + '|' + render().some((n) => n.props.id === 'ha-int-tuya'), 'true|false')
   render().find((n) => n.props['aria-label'] === 'Unfold integrations to be copied').props.onClick()
@@ -171,6 +177,7 @@ const text = (node) => (node.children || []).map((c) => (typeof c === 'object' ?
   effects.forEach((f) => f())
   effectDone = true
   await wait()
+  draw().find((n) => n.props['aria-label'] === 'Unfold C. List of sensors').props.onClick()
   draw().find((n) => n.props['aria-label'] === 'Unfold 1. Probe').props.onClick()
   check('a path another source publishes is flagged', draw().some((n) => /Another source \(signalk-zigbee\.main\)/.test(text(n)) && n.type === 'div'), true)
   check('only a gone alarm is reported', draw().filter((n) => n.type === 'span' && (text(n) === 'Old' || text(n) === 'Smoke gone')).map((n) => text(n)).join(), 'Smoke gone')
@@ -189,6 +196,7 @@ const text = (node) => (node.children || []).map((c) => (typeof c === 'object' ?
   effects.forEach((f) => f())
   effectDone = true
   await wait()
+  draw().find((n) => n.props['aria-label'] === 'Unfold C. List of sensors').props.onClick()
   check('nothing left to copy says so', draw().some((n) => n.type === 'p' && /nothing to copy/.test(text(n))), true)
   process.exit(fail ? 1 : 0)
 })()

@@ -102,7 +102,7 @@ connection is down.
 
 ### Choose sensors and paths
 
-The settings page has three blocks that fold: **A. Shortcut and connection**
+The settings page has three blocks that start folded (click anywhere on a title to open it), and the installed version at the top: **A. Shortcut and connection**
 (address, page, token), **B. Sensor integrations into Signal K** and **C. List of sensors**. The list is in *Server → Plugin Config → Home
 Assistant*, in numbered blocks, one for each Home Assistant device, so that what
 a device offers is chosen together: a temperature probe may give its temperature
@@ -110,10 +110,10 @@ and battery but not its humidity, a smart plug its power but not its current.
 Each device is folded: unfold the ones you need. The box next to its name ticks
 all its sensors, and the list shows when something inside is ticked.
 
-Unfolded, a device shows what identifies it: the integration, make and model,
-its ID, serial number and version when Home Assistant has them, and **Last
+Each device shows where it comes from (Tuya, Zigbee (ZHA)...) and **Last
 update**, when Home Assistant last updated a value of it (not always the last
-time the device spoke). **Open in Home Assistant** goes to the device's page
+time the device spoke). Unfolded, it shows its make and model, its ID, serial
+number and version when Home Assistant has them. **Open in Home Assistant** goes to the device's page
 there, where you can rename, disable or delete it. A filter unfolds the devices
 it finds.
 

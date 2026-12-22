@@ -9,13 +9,16 @@ Fewer paths, chosen by device, and a warning when an alarm sensor goes silent.
   the sensors were all being sent and now none is: tick the ones you want.
 - **Three blocks that fold.** The settings page is now A. Shortcut and connection,
   B. Sensor integrations into Signal K and C. List of sensors, with the field names in bold.
+  They start folded, and a click anywhere on a title folds or unfolds it. The
+  installed version is shown at the top.
 - **Grouped by device, folded and numbered.** A numbered block for each device,
   with its own tick box, so that you choose together what a temperature probe or
   a smart plug offers. Unfold only the ones you need; the name and path boxes are
   behind **Edit**, which makes the list much shorter.
-- **Tell devices apart.** An unfolded device shows its integration, make, model,
-  ID, serial number and version, when it was last updated, and a link to its page
-  in Home Assistant.
+- **Tell devices apart.** Each device shows where it comes from (Tuya, Zigbee
+  (ZHA)...) and when it was last updated, even folded. Unfolded, it shows its
+  make, model, ID, serial number and version, and a link to its page in Home
+  Assistant.
 - **Integrations to be copied is a list.** A folded list with a tick box for each
   integration of your devices, such as Tuya or Zigbee (ZHA), with its number of
   sensors. The integrations that bring Signal K data into Home Assistant
