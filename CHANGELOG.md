@@ -7,8 +7,8 @@ Fewer paths, chosen by device, and a warning when an alarm sensor goes silent.
 - **New sensors start unticked.** Only what you tick goes to Signal K. What you
   had ticked in 0.3.0 and saved stays as it was. If you had never saved the list,
   the sensors were all being sent and now none is: tick the ones you want.
-- **Three blocks that fold.** The settings page is now A. Shortcut, B. Sensors
-  and C. List of sensors, with the field names in bold.
+- **Three blocks that fold.** The settings page is now A. Shortcut and connection,
+  B. Sensors and C. List of sensors, with the field names in bold.
 - **Grouped by device, folded and numbered.** A numbered block for each device,
   with its own tick box, so that you choose together what a temperature probe or
   a smart plug offers. Unfold only the ones you need; the name and path boxes are
@@ -17,15 +17,16 @@ Fewer paths, chosen by device, and a warning when an alarm sensor goes silent.
   ID, serial number and version, when it was last updated, and a link to its page
   in Home Assistant.
 - **Integrations to copy is a list.** A folded list with a tick box for each
-  integration your Home Assistant has sensors from, with its number of sensors
-  and what it is, in groups. The integrations that bring Signal K data into Home
-  Assistant (`signalk_ha`, `rest`, `template`) cannot be ticked, so the data can
-  no longer go round in a circle; `signalk_ha` is also left out if typed.
-- **The list follows Home Assistant.** The page refreshes every ten seconds, so
-  a new or vanished sensor shows up without reloading.
-- **Stale choices.** Choices for sensors Home Assistant no longer has are listed
-  under *No longer in Home Assistant* and forgotten after a week, except alarms,
-  which stay until you press **Forget**. Before, they stayed for ever.
+  integration of your devices, such as Tuya or Zigbee (ZHA), with its number of
+  sensors. The integrations that bring Signal K data into Home Assistant
+  (`signalk_ha`, `rest`, `template`) are not offered, so the data can no longer
+  go round in a circle; `signalk_ha` is also left out if typed.
+- **The token is with the address.** Block A holds the address, the page and the
+  access token.
+- **Stale choices.** Choices for sensors Home Assistant no longer has are
+  forgotten after a week. An alarm is never forgotten by itself: the page says
+  that nothing is watching it, until you press **Forget**. Before, they stayed
+  for ever.
 - **Alarm sensors that go silent.** A sensor marked as an alarm with no reading
   for ten minutes raises a warning,
   `notifications.sensors.homeAssistant.<name>Offline`, without sound.

@@ -3,24 +3,12 @@
 // a build step, and uses the admin's own React and styles.
 var signalk_home_assistant = (function () { // eslint-disable-line no-unused-vars, camelcase
   var API = '/plugins/signalk-home-assistant/sensors'
-  // What an integration is, for the ones people are likely to have. "signalk"
-  // ones bring Signal K data into Home Assistant: copying them would send the
-  // data round in a circle.
-  var KNOWN = {
-    tuya: ['device', 'Tuya devices'],
-    zha: ['device', 'Zigbee devices run by Home Assistant'],
-    esphome: ['device', 'ESPHome devices'],
-    mqtt: ['device', 'devices that report over MQTT'],
-    shelly: ['device', 'Shelly devices'],
-    zwave_js: ['device', 'Z-Wave devices'],
-    matter: ['device', 'Matter devices'],
-    signalk_ha: ['signalk', 'the Signal K integration: it brings Signal K data into Home Assistant'],
-    rest: ['signalk', 'sensors read from a web address, which is how Signal K data comes in'],
-    template: ['signalk', 'sensors that Home Assistant calculates, often from Signal K data'],
-    sun: ['other', 'sunrise and sunset times'],
-    backup: ['other', 'Home Assistant backups'],
-    history_stats: ['other', 'statistics that Home Assistant calculates from history'],
-    mobile_app: ['other', 'the Home Assistant phone app']
+  // Names for the integrations people are likely to have.
+  var NAMES = { tuya: 'Tuya', zha: 'Zigbee (ZHA)', esphome: 'ESPHome', mqtt: 'MQTT', shelly: 'Shelly', zwave_js: 'Z-Wave', matter: 'Matter' }
+  // Not offered: they bring Signal K data back, or they are not devices of the boat.
+  var HIDDEN = ['signalk_ha', 'rest', 'template', 'sun', 'backup', 'history_stats', 'mobile_app', 'person', 'zone', 'homeassistant']
+  var nameOfIntegration = function (name) {
+    return NAMES[name] || name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, ' ')
   }
   var shared
 
@@ -28,8 +16,8 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
     var h = React.createElement
 
     function readable (s) {
-      if (s.value === null) return 'no value'
-      if (s.binary) return s.value ? 'on' : 'off'
+      if (s.value === null) return 'No value'
+      if (s.binary) return s.value ? 'On' : 'Off'
       if (s.unit === 'K') return (s.value - 273.15).toFixed(1) + ' °C'
       if (s.unit === 'ratio') return Math.round(s.value * 100) + ' %'
       return (s.value + ' ' + s.unit).trim()
@@ -188,7 +176,7 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
 
       var when = function (iso) {
         var date = new Date(iso)
-        if (!iso || isNaN(date.getTime())) return 'none'
+        if (!iso || isNaN(date.getTime())) return 'None'
         return date.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
       }
 
@@ -218,7 +206,7 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
         var on = sensors.filter(isSent).length
         var isOpen = !!filter || !!openDevice[key || 'none']
         var label = number + '. ' + (name || 'Other sensors')
-        var facts = [info.integration, [info.manufacturer, info.model].filter(Boolean).join(' '), info.id && 'ID ' + (info.id.length > 12 ? info.id.slice(0, 12) + '…' : info.id), info.serial && 'serial ' + info.serial, info.version && 'version ' + info.version].filter(Boolean).join(' · ')
+        var facts = [info.integration && nameOfIntegration(info.integration), [info.manufacturer, info.model].filter(Boolean).join(' '), info.id && 'ID ' + (info.id.length > 12 ? info.id.slice(0, 12) + '…' : info.id), info.serial && 'Serial ' + info.serial, info.version && 'Version ' + info.version].filter(Boolean).join(' · ')
         return h('div', { key: key || 'none', className: 'border-bottom py-2' },
           h('div', { className: 'd-flex flex-wrap align-items-baseline gap-2' },
             arrow(isOpen, label, function () { setOpenDevice(function (before) { return Object.assign({}, before, { [key || 'none']: !isOpen }) }) }),
@@ -231,63 +219,48 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
             sensors.map(row)))
       }
 
+      // Only alarms matter here: nothing is watching them. The other choices are
+      // forgotten after a week, without a word.
       var goneList = function () {
-        if (!data.gone || !data.gone.length) return null
+        var alarms = (data.gone || []).filter(function (g) { return g.alarm })
+        if (!alarms.length) return null
         return h('div', { className: 'mt-3' },
-          h('h6', null, 'No longer in Home Assistant'),
-          h('p', { className: 'form-text' }, 'Home Assistant no longer has these sensors: they were removed, disabled, or belong to an integration that is not ticked. Your choices for them are forgotten after a week, except for alarms.'),
-          data.gone.map(function (g) {
+          h('p', { className: 'text-danger mb-1' }, 'Home Assistant no longer has these alarm sensors, so nothing is watching them:'),
+          alarms.map(function (g) {
             return h('div', { key: g.id, className: 'd-flex align-items-baseline gap-2 py-1' },
               h('span', null, g.name),
-              g.alarm && h('span', { className: 'text-danger' }, 'Alarm sensor: nothing is watching it.'),
-              h('span', { className: 'text-secondary' }, g.days ? 'missing for ' + g.days + (g.days === 1 ? ' day' : ' days') : 'missing since today'),
               h('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary ms-auto', onClick: function () { forget(g.id) } }, 'Forget'))
           }))
       }
 
-      // The integrations Home Assistant has sensors from, to tick. They are in
-      // groups, and the ones that bring Signal K data back cannot be ticked.
+      // The integrations Home Assistant has sensors from, to tick.
       var found = function () {
         if (!data || !data.found || !data.found.length) return null
         var listed = String(settings.integrations || '').split(',').map(function (s) { return s.trim() }).filter(Boolean)
         var flip = function (name) {
           set('integrations', (listed.includes(name) ? listed.filter(function (n) { return n !== name }) : listed.concat(name)).join(', '))
         }
-        var kindOf = function (name) { return KNOWN[name] ? KNOWN[name][0] : 'other' }
-        var items = data.found.slice()
+        var items = data.found.filter(function (f) { return !HIDDEN.includes(f.name) || listed.includes(f.name) })
         listed.forEach(function (name) { if (!items.some(function (f) { return f.name === name })) items.push({ name: name, count: 0 }) })
-        var groups = [
-          ['device', 'Devices'],
-          ['other', 'Others: check what they are before ticking'],
-          ['signalk', 'Fed by Signal K: cannot be ticked, the data would go round in a circle']
-        ]
         var isOpen = !!openIntegrations
         return h('div', { className: 'mb-3' },
           h('div', { className: 'form-label fw-bold' }, 'Integrations to copy'),
           h('div', { className: 'd-flex align-items-baseline gap-2' },
             arrow(isOpen, 'integrations to copy', function () { setOpenIntegrations(!isOpen) }),
-            h('span', null, listed.length ? listed.join(', ') : 'none'),
+            h('span', null, listed.length ? listed.map(nameOfIntegration).join(', ') : 'None'),
             h('button', { type: 'button', className: 'btn btn-sm btn-link py-0', onClick: function () { setOpenIntegrations(!isOpen) } }, isOpen ? 'Done' : 'Change')),
-          !isOpen && h('div', { className: 'form-text' }, 'Which Home Assistant integrations bring sensors into Signal K.'),
           isOpen && h('div', { className: 'ps-4' },
-            h('div', { className: 'form-text' }, 'Tick the integrations whose sensors you want in Signal K. The number is their sensors in Home Assistant.'),
-            groups.map(function (g) {
-              var inGroup = items.filter(function (f) { return kindOf(f.name) === g[0] })
-              if (!inGroup.length) return null
-              return h('div', { key: g[0], className: 'mt-2' },
-                h('div', { className: 'fw-bold small' }, g[1]),
-                inGroup.map(function (f) {
-                  var blocked = g[0] === 'signalk'
-                  return h('div', { key: f.name, className: 'form-check mb-0' },
-                    h('input', { id: 'ha-int-' + f.name, className: 'form-check-input', type: 'checkbox', checked: listed.includes(f.name), disabled: blocked && !listed.includes(f.name), onChange: function () { flip(f.name) } }),
-                    h('label', { className: 'form-check-label', htmlFor: 'ha-int-' + f.name }, f.name + (f.count ? ' (' + f.count + ')' : ' (not found in Home Assistant)'),
-                      KNOWN[f.name] && h('span', { className: 'text-secondary' }, ': ' + KNOWN[f.name][1])))
-                }))
+            h('div', { className: 'form-text' }, 'Tick the integrations whose sensors you want in Signal K. The number is how many sensors each has in Home Assistant.'),
+            items.map(function (f) {
+              return h('div', { key: f.name, className: 'form-check mb-0' },
+                h('input', { id: 'ha-int-' + f.name, className: 'form-check-input', type: 'checkbox', checked: listed.includes(f.name), onChange: function () { flip(f.name) } }),
+                h('label', { className: 'form-check-label', htmlFor: 'ha-int-' + f.name }, nameOfIntegration(f.name) + (f.count ? ' (' + f.count + ')' : ' (not found in Home Assistant)') +
+                  (HIDDEN.includes(f.name) && f.count ? '. Untick it if its data comes from Signal K' : '')))
             })))
       }
 
       var sensorList = function () {
-        if (!copying) return h('p', { className: 'text-secondary' }, 'Tick “Copy Home Assistant sensors into Signal K” in B, paste a token and press Save to see the sensors here.')
+        if (!copying) return h('p', { className: 'text-secondary' }, 'Tick “Copy Home Assistant sensors into Signal K” in B, paste the token in A and press Save to see the sensors here.')
         if (!data) return h('p', null, 'Loading…')
         if (!data.connected) {
           return h('p', { className: 'text-danger' }, 'Not connected to Home Assistant yet. ',
@@ -324,15 +297,15 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
         h('span', { className: message.bad ? 'text-danger' : 'text-secondary', role: 'status' }, message.text))
 
       return h('div', null,
-        section('shortcut', 'A. Shortcut', h('div', null,
-          field('url', 'Home Assistant address', '{host} stands for the address you used to open Signal K, so the same shortcut works on the boat’s network and through a VPN.'),
+        section('shortcut', 'A. Shortcut and connection', h('div', null,
+          field('url', 'Home Assistant address', 'The address you used to open Signal K replaces {host}, so the same shortcut works on the boat’s network and through a VPN.'),
           field('page', 'Page to open', 'Leave empty for the home page, or enter a dashboard, such as dashboard-boat/overview.'),
+          field('token', 'Home Assistant access token', 'Only needed to copy sensors (block B). In Home Assistant: your profile, Security, Long-lived access tokens. The token gives full access to Home Assistant and is stored on the Signal K server.', { type: 'password', autoComplete: 'new-password' }),
           tick('newWindow', 'Open in a new window'),
-          tick('watchdog', 'Warn if Home Assistant stops responding', 'The Signal K server does the check. For this check, {host} means the server itself.'),
+          tick('watchdog', 'Warn if Home Assistant stops responding', 'The Signal K server does the check. In this check, {host} means the server itself.'),
           settings.watchdog && field('watchdogMinutes', 'Minutes between checks', null, { type: 'number', min: 1 }))),
         section('sensors', 'B. Sensors', h('div', null,
           tick('sensors', 'Copy Home Assistant sensors into Signal K', 'Read only: nothing is sent to any device.'),
-          settings.sensors && field('token', 'Home Assistant access token', 'In Home Assistant: your profile, Security, Long-lived access tokens. The token gives full access to Home Assistant and is stored on the Signal K server.', { type: 'password', autoComplete: 'new-password' }),
           settings.sensors && (found() || field('integrations', 'Integrations to copy', 'Names separated by commas, such as tuya, zha. Do not add the Signal K integration, or its data would go round in a circle.')))),
         section('list', 'C. List of sensors', sensorList()),
         saveBar)

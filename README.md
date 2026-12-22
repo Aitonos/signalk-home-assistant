@@ -86,26 +86,24 @@ the watchdog work without it.
 Tick **Copy Home Assistant sensors into Signal K** to see them in KIP or in any
 other Signal K app. You need a long-lived access token: in Home Assistant open
 your profile, then **Security**, **Long-lived access tokens**, **Create token**,
-and paste it in the plugin settings.
+and paste it in block A of the plugin settings, with the address and the page.
 
 The sensors and binary sensors of the integrations you tick appear under
 `sensors.homeAssistant`, named after their Home Assistant id. **Integrations to
-copy** is a folded list of the integrations your Home Assistant has sensors from,
-with the number of sensors of each and what it is, in groups: *Devices* (for
-example `tuya` for Tuya devices and `zha` for Zigbee devices run by Home
-Assistant), *Others* (such as `sun` or `backup`, which are not devices of your
-boat) and *Fed by Signal K*. The last group cannot be ticked: `signalk_ha`, `rest`
-and `template` bring Signal K data into Home Assistant, and copying them would
-send it round in a circle. The plugin also leaves out `signalk_ha` if it is typed
-in the settings. By default it copies `tuya` and `zha`. Temperatures are
-converted to kelvin, percentages to ratios and so on, so Signal K apps show them
-in your own units. On/off sensors are 1 or 0. A sensor Home Assistant cannot reach
-has no value, and so do all of them while the connection is down.
+copy** is a folded list of the integrations of your devices, such as Tuya or
+Zigbee (ZHA), each with its number of sensors. By default it copies `tuya` and
+`zha`. The integrations that bring Signal K data into Home Assistant (`signalk_ha`,
+`rest`, `template`) are not offered, because copying them would send the data
+round in a circle, and the plugin also leaves out `signalk_ha` if it is typed in
+the settings. Temperatures are converted to kelvin, percentages to ratios and so
+on, so Signal K apps show them in your own units. On/off sensors are 1 or 0. A
+sensor Home Assistant cannot reach has no value, and so do all of them while the
+connection is down.
 
 ### Choose sensors and paths
 
-The settings page has three blocks that fold: **A. Shortcut**, **B. Sensors**
-and **C. List of sensors**. The list is in *Server → Plugin Config → Home
+The settings page has three blocks that fold: **A. Shortcut and connection**
+(address, page, token), **B. Sensors** and **C. List of sensors**. The list is in *Server → Plugin Config → Home
 Assistant*, in numbered blocks, one for each Home Assistant device, so that what
 a device offers is chosen together: a temperature probe may give its temperature
 and battery but not its humidity, a smart plug its power but not its current.
@@ -133,12 +131,11 @@ Both boxes start filled in, ready to edit, and the ↺ button next to each one
 puts the default back. To see the suggested paths, empty the path box.
 
 A sensor you untick stops sending. Signal K keeps showing its path, empty, until
-Signal K restarts. Your choices for sensors that Home Assistant no longer has (removed, disabled, or
-from an integration you did not tick) are listed under **No longer in Home
-Assistant**, with how long they have been missing, and forgotten after a week. The
-exception is an alarm, which is kept until you press **Forget**. When Home
-Assistant has no sensors left from the integrations you list, the page says so:
-that is the time to untick the option, and the plugin has nothing left to do.
+Signal K restarts. Your choices for sensors that Home Assistant no longer has are
+forgotten after a week, without a word, except for an alarm: the page says that
+nothing is watching it, until you press **Forget**. When Home Assistant has no
+sensors left from the integrations you list, the page says so: that is the time
+to untick the option, and the plugin has nothing left to do.
 
 ### Alarms
 
