@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.4.0 - 2026-12-22
+
+Fewer paths, chosen by device, and a warning when an alarm sensor goes silent.
+
+- **New sensors start unticked.** Only what you tick goes to Signal K. What you
+  had ticked in 0.3.0 and saved stays as it was. If you had never saved the list,
+  the sensors were all being sent and now none is: tick the ones you want.
+- **Grouped by device.** A device block with its own tick box, so that you
+  choose together what a temperature probe or a smart plug offers. The name and
+  path boxes are behind **Edit**, which makes the list much shorter.
+- **The list follows Home Assistant.** The page refreshes every ten seconds, so
+  a new or vanished sensor shows up without reloading.
+- **Stale choices.** Choices for sensors Home Assistant no longer has are listed
+  under *No longer in Home Assistant* and forgotten after a week, except alarms,
+  which stay until you press **Forget**. Before, they stayed for ever.
+- **Alarm sensors that go silent.** A sensor marked as an alarm with no reading
+  for ten minutes raises a warning,
+  `notifications.sensors.homeAssistant.<name>Offline`, without sound.
+- **Path in use.** The list says when another source already publishes the path
+  you chose.
+- Clearer help: what "Alarm when on" is for, that a path you untick stays empty
+  until Signal K restarts, and a message when there is nothing left to copy.
+
 ## 0.3.0 - 2026-12-17
 
 No longer just a shortcut: the plugin now brings Home Assistant sensors into

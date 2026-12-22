@@ -33,6 +33,7 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
       var [filter, setFilter] = React.useState('')
       var [message, setMessage] = React.useState({ text: '' })
       var [reload, setReload] = React.useState(0)
+      var [open, setOpen] = React.useState({}) // sensors whose name and path boxes are shown
 
       var copying = !!(props.configuration && props.configuration.sensors)
 
@@ -45,8 +46,15 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
           call().then(function (body) {
             if (stopped) return
             setData(body)
-            if (copying && !body.connected && ++tries < 10) timer = setTimeout(load, 3000)
-          }, function (e) { if (!stopped) setMessage({ text: e.message, bad: true }) })
+            if (!copying) return
+            // Just after saving, Home Assistant may take a moment; then the list
+            // follows what Home Assistant has, every ten seconds.
+            timer = setTimeout(load, !body.connected && ++tries < 10 ? 3000 : 10000)
+          }, function (e) {
+            if (stopped) return
+            setMessage({ text: e.message, bad: true })
+            if (copying) timer = setTimeout(load, 10000)
+          })
         }
         timer = setTimeout(load, reload ? 1500 : 0)
         return function () { stopped = true; clearTimeout(timer) }
@@ -95,6 +103,14 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
         }
       }
 
+      var forget = async function (id) {
+        try {
+          setData(await call({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ choices: { [id]: { forget: true } } }) }))
+        } catch (e) {
+          setMessage({ text: e.message, bad: true })
+        }
+      }
+
       var field = function (key, label, help, extra) {
         return h('div', { className: 'mb-3' },
           h('label', { className: 'form-label', htmlFor: 'ha-' + key }, label),
@@ -118,20 +134,57 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
           h('button', { type: 'button', className: 'btn btn-outline-secondary', 'aria-label': 'Default ' + what + ' of ' + s.defaultName, title: 'Back to the default ' + what, disabled: disabled || now[key] === standard, onClick: function () { choose(s, key, standard) } }, '\u21ba'))
       }
 
+      var isSent = function (s) { return choices[s.id] ? choices[s.id].send : s.send }
+
+      // A tick box that can also show "some of them".
+      var group = function (id, label, count, sentCount, onChange, bold) {
+        var all = count > 0 && sentCount === count
+        return h('div', { className: 'form-check' },
+          h('input', { id: id, className: 'form-check-input', type: 'checkbox', checked: all, disabled: !count, ref: function (el) { if (el) el.indeterminate = sentCount > 0 && !all }, onChange: function () { onChange(!all) } }),
+          h('label', { className: 'form-check-label' + (bold ? ' fw-bold' : ''), htmlFor: id }, label))
+      }
+
       var row = function (s) {
         var now = choices[s.id] || asStored(s)
-        return h('div', { key: s.id, className: 'border-bottom py-2' },
-          h('div', { className: 'd-flex justify-content-between gap-2' },
-            h('div', { className: 'form-check' },
+        var editing = !!open[s.id]
+        return h('div', { key: s.id, className: 'py-1 ps-3' },
+          h('div', { className: 'd-flex flex-wrap align-items-baseline gap-2' },
+            h('div', { className: 'form-check mb-0' },
               h('input', { id: 'ha-send-' + s.id, className: 'form-check-input', type: 'checkbox', checked: now.send, onChange: function (e) { choose(s, 'send', e.target.checked) } }),
               h('label', { className: 'form-check-label', htmlFor: 'ha-send-' + s.id }, now.name || s.defaultName)),
-            s.binary && h('div', { className: 'form-check ms-auto text-nowrap' },
+            s.binary && h('div', { className: 'form-check mb-0 text-nowrap' },
               h('input', { id: 'ha-alarm-' + s.id, className: 'form-check-input', type: 'checkbox', checked: !!now.alarm, onChange: function (e) { choose(s, 'alarm', e.target.checked) } }),
               h('label', { className: 'form-check-label', htmlFor: 'ha-alarm-' + s.id }, 'Alarm when on')),
-            h('span', { className: 'text-secondary text-nowrap' }, readable(s))),
-          h('div', { className: 'row g-1' },
+            h('span', { className: 'ms-auto text-secondary text-nowrap' }, readable(s)),
+            h('button', { type: 'button', className: 'btn btn-sm btn-link py-0', 'aria-expanded': editing, onClick: function () { setOpen(function (before) { return Object.assign({}, before, { [s.id]: !before[s.id] }) }) } }, editing ? 'Done' : 'Edit')),
+          now.send && h('div', { className: 'small text-secondary ps-4' }, now.path || s.defaultPath),
+          now.send && s.otherSource && h('div', { className: 'small text-warning-emphasis ps-4' }, 'Another source (' + s.otherSource + ') already publishes this path.'),
+          editing && h('div', { className: 'row g-1 ps-4' },
             h('div', { className: 'col-sm-5' }, box(s, 'name', s.defaultName, !now.send && !now.alarm, { maxLength: 100 })),
             h('div', { className: 'col-sm-7' }, box(s, 'path', s.defaultPath, !now.send, { spellCheck: false, autoCapitalize: 'off', list: data.suggestions[s.unit] ? 'ha-paths-' + s.unit : undefined }))))
+      }
+
+      // One block per Home Assistant device, so that what a device offers is chosen together.
+      var deviceBlock = function (device, sensors) {
+        var on = sensors.filter(isSent).length
+        var title = (device.name || 'Other sensors') + ' (' + on + ' of ' + sensors.length + ')'
+        return h('div', { key: device.name, className: 'border-bottom py-2' },
+          group('ha-device-' + device.name, title, sensors.length, on, function (value) { sensors.forEach(function (s) { choose(s, 'send', value) }) }, true),
+          sensors.map(row))
+      }
+
+      var goneList = function () {
+        if (!data.gone || !data.gone.length) return null
+        return h('div', { className: 'mt-3' },
+          h('h6', null, 'No longer in Home Assistant'),
+          h('p', { className: 'form-text' }, 'Your choices for these are forgotten after a week, except for alarms.'),
+          data.gone.map(function (g) {
+            return h('div', { key: g.id, className: 'd-flex align-items-baseline gap-2 py-1' },
+              h('span', null, g.name),
+              g.alarm && h('span', { className: 'text-danger' }, 'Alarm sensor: nothing is watching it.'),
+              h('span', { className: 'text-secondary' }, g.days ? g.days + ' days' : 'today'),
+              h('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary ms-auto', onClick: function () { forget(g.id) } }, 'Forget'))
+          }))
       }
 
       var sensorList = function () {
@@ -141,19 +194,24 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
           return h('p', { className: 'text-danger' }, 'Not connected to Home Assistant yet. ',
             h('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', onClick: function () { setReload(function (n) { return n + 1 }) } }, 'Try again'))
         }
+        if (!data.sensors.length) {
+          return h(React.Fragment, null,
+            h('p', null, 'Home Assistant has no sensors left from these integrations, so there is nothing to copy. When you no longer need this, untick “Copy Home Assistant sensors into Signal K” and save.'),
+            goneList())
+        }
         var words = filter.toLowerCase()
-        var sent = data.sensors.filter(function (s) { return choices[s.id] ? choices[s.id].send : s.send }).length
-        var shown = data.sensors.filter(function (s) { return (s.name + ' ' + s.defaultName + ' ' + s.path).toLowerCase().includes(words) })
-        var on = shown.filter(function (s) { return choices[s.id] ? choices[s.id].send : s.send }).length
-        var all = shown.length > 0 && on === shown.length
-        var toggleAll = h('div', { className: 'form-check py-1' },
-          h('input', { id: 'ha-all', className: 'form-check-input', type: 'checkbox', checked: all, disabled: !shown.length, ref: function (box) { if (box) box.indeterminate = on > 0 && !all }, onChange: function () { shown.forEach(function (s) { choose(s, 'send', !all) }) } }),
-          h('label', { className: 'form-check-label fw-bold', htmlFor: 'ha-all' }, (all ? 'Deselect all' : 'Select all') + (words ? ' shown' : '')))
+        var sent = data.sensors.filter(isSent).length
+        var shown = data.sensors.filter(function (s) { return (s.name + ' ' + s.defaultName + ' ' + s.device + ' ' + s.path).toLowerCase().includes(words) })
+        var devices = {}
+        shown.forEach(function (s) { (devices[s.device] = devices[s.device] || []).push(s) })
+        var names = Object.keys(devices).sort(function (a, b) { return (a || '￿').localeCompare(b || '￿') })
         return h(React.Fragment, null,
-          h('p', null, sent + ' of ' + data.sensors.length + ' sensors go to Signal K. You can edit the name and the Signal K path of each one; \u21ba puts the default back.'),
+          h('p', null, sent + ' of ' + data.sensors.length + ' sensors go to Signal K. New sensors start unticked.'),
+          h('p', { className: 'form-text' }, '“Alarm when on” is for sensors that read on when something is wrong, such as smoke, gas or water; not for one that reads on when all is well, such as mains present. A sensor you untick stays empty in Signal K until Signal K restarts.'),
           h('input', { className: 'form-control mb-2', type: 'search', placeholder: 'Filter sensors', value: filter, onChange: function (e) { setFilter(e.target.value) } }),
-          toggleAll,
-          shown.map(row),
+          group('ha-all', (shown.filter(isSent).length === shown.length && shown.length ? 'Deselect all' : 'Select all') + (words ? ' shown' : ''), shown.length, shown.filter(isSent).length, function (value) { shown.forEach(function (s) { choose(s, 'send', value) }) }, true),
+          names.map(function (name) { return deviceBlock({ name: name }, devices[name]) }),
+          goneList(),
           Object.entries(data.suggestions).map(function (entry) {
             return h('datalist', { key: entry[0], id: 'ha-paths-' + entry[0] }, entry[1].map(function (path) { return h('option', { key: path, value: path }) }))
           }))

@@ -45,6 +45,7 @@ const registry = [
 ]
 const state = (entityId, value, unit, name) => ({ entity_id: entityId, state: value, attributes: { unit_of_measurement: unit, friendly_name: name } })
 
+bridge.load({ $version: 2, 'sensor.fridge': { send: true }, 'binary_sensor.smoke': { send: true } })
 bridge.start({ url: 'http://{host}:8123/', token: '', integrations: 'tuya' })
 check('no token, no connection', sockets.length, 0)
 bridge.start({ url: 'http://{host}:8123/', token: 'T', integrations: 'tuya, zha' })
@@ -89,7 +90,7 @@ bridge.stop()
 check('stopping clears the values', values(deltas[deltas.length - 1]) + '|' + sockets[2].closed, 'fridge=null|true')
 // choosing sensors and paths
 const b2 = make(app, 'x', { WebSocketImpl: Socket, schedule: () => 1, cancel: () => {} })
-b2.load({ 'binary_sensor.smoke': { send: false } })
+b2.load({ $version: 2, 'sensor.fridge': { send: true }, 'binary_sensor.smoke': { send: false } })
 b2.start({ url: 'http://{host}:8123/', token: 'T', integrations: 'tuya' })
 const s2 = sockets[sockets.length - 1]
 s2.say({ type: 'auth_ok' })
@@ -104,7 +105,7 @@ check('steering path refused', refuses({ 'sensor.fridge': { path: 'navigation.he
 check('same path twice refused', refuses({ 'sensor.fridge': { path: 'a.b' }, 'binary_sensor.smoke': { send: true, path: 'a.b' } }), 'refused')
 check('nothing changed after refusals', deltas.length, 1)
 const kept = b2.choose({ 'sensor.fridge': { send: true, path: 'environment.inside.refrigerator.temperature' }, 'binary_sensor.smoke': { send: true, path: '' }, 'sensor.unknown': { send: false } })
-check('only real choices kept', JSON.stringify(kept), JSON.stringify({ 'sensor.fridge': { path: 'environment.inside.refrigerator.temperature' } }))
+check('only real choices kept', JSON.stringify(kept), JSON.stringify({ 'sensor.fridge': { send: true, path: 'environment.inside.refrigerator.temperature' }, 'binary_sensor.smoke': { send: true } }))
 check('old path emptied', deltas[1].values.map((v) => v.path + '=' + v.value).join(), 'sensors.homeAssistant.fridge=null')
 check('new paths filled, with meta', deltas[2].values.map((v) => v.path + '=' + v.value).join() + '|' + deltas[2].meta.length,
   'environment.inside.refrigerator.temperature=281.15,sensors.homeAssistant.smoke=0|2')
@@ -136,6 +137,7 @@ s5.say({ type: 'result', id: s5.last('config/device_registry/list').id, success:
 s5.say({ type: 'result', id: s5.last('config/entity_registry/list').id, success: true, result: [{ entity_id: 'sensor.fridge', platform: 'tuya', device_id: 'd1' }] })
 s5.say({ type: 'result', id: s5.last('get_states').id, success: true, result: [state('sensor.fridge', '8', '\u00b0C', 'Cooler Temperature')] })
 check('name shown with the device apart', b5.list().sensors[0].name, 'Cooler: Temperature')
+check('device named for the page', b5.list().sensors[0].device, 'Cooler')
 b5.stop()
 
 // Node 22 gives only an error for a failed connection, and nothing at all from
@@ -155,7 +157,7 @@ b6.stop()
 
 // alarms
 const b8 = make(app, 'x', { WebSocketImpl: Socket, schedule: () => 1, cancel: () => {} })
-b8.load({ 'binary_sensor.smoke': { alarm: true, send: false } })
+b8.load({ $version: 2, 'binary_sensor.smoke': { alarm: true, send: false } })
 b8.start({ url: 'http://{host}:8123/', token: 'T', integrations: 'tuya' })
 const s8 = sockets[sockets.length - 1]
 s8.say({ type: 'auth_ok' })
@@ -182,7 +184,7 @@ check('stopping clears it', alarmsSent().slice(-1)[0], 'smoke:normal')
 
 // own names
 const b9 = make(app, 'x', { WebSocketImpl: Socket, schedule: () => 1, cancel: () => {} })
-b9.load({ 'sensor.fridge': { name: 'Nevera' } })
+b9.load({ $version: 2, 'sensor.fridge': { name: 'Nevera', send: true }, 'binary_sensor.smoke': { send: true } })
 b9.start({ url: 'http://{host}:8123/', token: 'T', integrations: 'tuya' })
 const s9 = sockets[sockets.length - 1]
 s9.say({ type: 'auth_ok' })
@@ -197,7 +199,7 @@ check('renaming sends the new name and value, nothing emptied', deltas.length + 
 s9.say({ type: 'event', event: { event_type: 'state_changed', data: { entity_id: 'binary_sensor.smoke', new_state: state('binary_sensor.smoke', 'on', undefined, 'Smoke') } } })
 check('alarm uses the given name', deltas[deltas.length - 1].values[0].value.message, 'Humo salon')
 check('a page without names keeps them', b9.choose({ 'sensor.fridge': { send: true } })['sensor.fridge'].name, 'Nevera')
-check('emptying goes back to the automatic name', JSON.stringify(b9.choose({ 'sensor.fridge': { name: '' } })['sensor.fridge']) + '|' + names(deltas[deltas.length - 1]), 'undefined|Fridge')
+check('emptying goes back to the automatic name', JSON.stringify(b9.choose({ 'sensor.fridge': { name: '' } })['sensor.fridge']) + '|' + names(deltas[deltas.length - 1]), '{"send":true}|Fridge')
 b9.stop()
 
 // a sensor and a binary sensor with the same id, and choosing while offline
@@ -211,8 +213,112 @@ s10.say({ type: 'auth_ok' })
 s10.say({ type: 'result', id: s10.last('config/entity_registry/list').id, success: true, result: [{ entity_id: 'sensor.door', platform: 'tuya' }, { entity_id: 'binary_sensor.door', platform: 'tuya' }] })
 s10.say({ type: 'result', id: s10.last('get_states').id, success: true, result: [state('sensor.door', '1'), state('binary_sensor.door', 'off')] })
 check('the two get different paths', b10.list().sensors.map((s) => s.path.split('.').pop()).sort().join(), 'door,doorBinary')
-check('and their choices can be saved', JSON.stringify(b10.choose({ 'binary_sensor.door': { send: true, path: 'sensors.homeAssistant.doorBinary' } })), '{}')
+check('and their choices can be saved', JSON.stringify(b10.choose({ 'binary_sensor.door': { send: true, path: 'sensors.homeAssistant.doorBinary' } })), '{"binary_sensor.door":{"send":true}}')
 b10.stop()
+
+
+// ---- 0.4.0: new sensors start unticked, old choices migrate, stale ones go,
+// and an alarm sensor with no reading is reported
+const clock = { t: 1000000 }
+const mk = (appObject, choicesStored, saved) => {
+  const pending = []
+  const bridgeX = make(appObject, 'x', { WebSocketImpl: Socket, schedule: (f, ms) => { pending.push({ f, ms }); return pending.length }, cancel: () => {}, now: () => clock.t, save: (c) => saved.push(JSON.parse(JSON.stringify(c))) })
+  if (choicesStored !== undefined) bridgeX.load(choicesStored)
+  bridgeX.start({ url: 'http://{host}:8123/', token: 'T', integrations: 'tuya' })
+  const socket = sockets[sockets.length - 1]
+  socket.say({ type: 'auth_ok' })
+  const reload = (reg, states) => {
+    socket.say({ type: 'result', id: socket.last('config/entity_registry/list').id, success: true, result: reg })
+    socket.say({ type: 'result', id: socket.last('get_states').id, success: true, result: states })
+  }
+  return { bridge: bridgeX, socket, pending, reload }
+}
+const two = [{ entity_id: 'sensor.fridge', platform: 'tuya' }, { entity_id: 'binary_sensor.smoke', platform: 'tuya' }]
+const twoStates = (smoke) => [state('sensor.fridge', '8', '°C', 'Fridge'), state('binary_sensor.smoke', smoke, undefined, 'Smoke')]
+
+// a first run, with nothing chosen, sends nothing
+deltas.length = 0
+const m1 = mk(app, { $version: 2 }, [])
+m1.reload(two, twoStates('off'))
+check('new sensors are not sent', deltas.length + '|' + m1.bridge.list().sensors.map((s) => s.send).join(), '0|false,false')
+check('but they are listed', m1.bridge.list().sensors.length, 2)
+m1.bridge.stop()
+
+// the choices of 0.3.0 had no version: whatever was not unticked stays sent
+deltas.length = 0
+const saved2 = []
+const m2 = mk(app, { 'sensor.fridge': { name: 'Nevera' }, 'binary_sensor.smoke': { send: false }, 'sensor.old': { alarm: true, name: 'Old' } }, saved2)
+m2.reload([...two, { entity_id: 'sensor.extra', platform: 'tuya' }], [...twoStates('off'), state('sensor.extra', '1')])
+check('0.3.0 choices keep what was sent', m2.bridge.list().sensors.map((s) => s.id + ':' + s.send).join(), 'sensor.fridge:true,sensor.extra:true,binary_sensor.smoke:false')
+check('migrated and saved once', saved2.length + '|' + JSON.stringify(saved2[0]['sensor.fridge']) + '|' + JSON.stringify(saved2[0]['sensor.extra']) + '|' + JSON.stringify(saved2[0]['binary_sensor.smoke']), '1|{"name":"Nevera","send":true}|{"send":true}|{"send":false}')
+m2.bridge.stop()
+
+// stale choices: reported at once, forgotten after a week, but never an alarm
+const saved3 = []
+const m3 = mk(app, { $version: 2, 'sensor.fridge': { send: true }, 'sensor.gone': { send: true, name: 'Gone' }, 'binary_sensor.alarmgone': { alarm: true, name: 'Smoke gone' } }, saved3)
+m3.reload(two, twoStates('off'))
+check('stale choices are listed', m3.bridge.list().gone.map((g) => g.id + ':' + g.alarm + ':' + g.days).join(), 'sensor.gone:false:0,binary_sensor.alarmgone:true:0')
+clock.t += 8 * 24 * 3600 * 1000
+m3.reload(two, twoStates('off'))
+check('after a week the plain one is forgotten, the alarm is not', m3.bridge.list().gone.map((g) => g.id).join() + '|' + JSON.stringify(Object.keys(saved3[saved3.length - 1])), 'binary_sensor.alarmgone|["sensor.fridge","binary_sensor.alarmgone"]')
+check('the alarm one is told apart', m3.bridge.list().gone[0].days, 8)
+check('forgetting by hand', JSON.stringify(Object.keys(m3.bridge.choose({ 'binary_sensor.alarmgone': { forget: true } }))), '["sensor.fridge"]')
+check('a sensor that is here cannot be forgotten', Object.keys(m3.bridge.choose({ 'sensor.fridge': { forget: true } })).includes('sensor.fridge'), true)
+m3.bridge.stop()
+clock.t -= 8 * 24 * 3600 * 1000
+
+// an alarm sensor with no reading
+const m4 = mk(app, { $version: 2, 'binary_sensor.smoke': { alarm: true, send: true } }, [])
+const tickOf = () => m4.pending.filter((p) => p.ms === 45000).pop().f
+deltas.length = 0
+m4.reload(two, twoStates('unavailable'))
+const warnings = () => deltas.flatMap((d) => d.values).filter((v) => v.path.endsWith('Offline')).map((v) => v.path.split('.').pop() + ':' + v.value.state + ':' + v.value.method.join('+'))
+tickOf()()
+check('quiet at first', warnings().join(), '')
+clock.t += 11 * 60 * 1000
+tickOf()()
+check('reported after ten minutes, without a siren', warnings().join(), 'smokeOffline:warn:visual')
+tickOf()()
+check('reported once', warnings().length, 1)
+m4.socket.say({ type: 'event', event: { event_type: 'state_changed', data: { entity_id: 'binary_sensor.smoke', new_state: state('binary_sensor.smoke', 'off') } } })
+tickOf()()
+check('cleared when the readings are back', warnings().slice(-1)[0], 'smokeOffline:normal:')
+m4.socket.onclose()
+tickOf()()
+clock.t += 11 * 60 * 1000
+tickOf()()
+check('a lost connection counts too', warnings().slice(-1)[0], 'smokeOffline:warn:visual')
+m4.bridge.stop()
+check('stopping clears it', warnings().slice(-1)[0], 'smokeOffline:normal:')
+
+// a warning must not stay behind when the alarm is unmarked or forgotten
+const m6 = mk(app, { $version: 2, 'binary_sensor.smoke': { alarm: true, send: true } }, [])
+const tick6 = () => m6.pending.filter((p) => p.ms === 45000).pop().f
+deltas.length = 0
+m6.reload(two, twoStates('unavailable'))
+tick6()()
+clock.t += 11 * 60 * 1000
+tick6()()
+const before6 = warnings().length
+m6.bridge.choose({ 'binary_sensor.smoke': { send: false, alarm: false } })
+check('unmarking the alarm clears the warning', warnings().slice(-1)[0] + '|' + (warnings().length - before6), 'smokeOffline:normal:|1')
+m6.bridge.choose({ 'binary_sensor.smoke': { alarm: true } })
+tick6()()
+clock.t += 11 * 60 * 1000
+tick6()()
+check('marking it again reports it again', warnings().slice(-1)[0], 'smokeOffline:warn:visual')
+m6.reload([two[0]], [twoStates('off')[0]])
+const before7 = warnings().length
+m6.bridge.choose({ 'binary_sensor.smoke': { forget: true } })
+check('forgetting the sensor clears the warning too', warnings().slice(-1)[0] + '|' + (warnings().length - before7), 'smokeOffline:normal:|1')
+m6.bridge.stop()
+
+// another source already publishes the chosen path
+const withSources = Object.assign({}, app, { getSelfPath: (path) => path === 'environment.inside.fridge' ? { value: 281, $source: 'signalk-zigbee.main' } : path === 'sensors.homeAssistant.smoke' ? { value: 0, $source: 'x' } : undefined })
+const m5 = mk(withSources, { $version: 2, 'sensor.fridge': { send: true, path: 'environment.inside.fridge' }, 'binary_sensor.smoke': { send: true } }, [])
+m5.reload(two, twoStates('off'))
+check('another source on the path is reported', m5.bridge.list().sensors.map((s) => s.id + ':' + s.otherSource).join(), 'sensor.fridge:signalk-zigbee.main,binary_sensor.smoke:')
+m5.bridge.stop()
 
 // the real WebSocket of this Node, against a closed port
 const real = []

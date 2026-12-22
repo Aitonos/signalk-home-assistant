@@ -4,6 +4,11 @@
 const PREFIX = 'sensors.homeAssistant.'
 const ALARMS = 'notifications.sensors.homeAssistant.'
 const REPEAT_MS = 60000
+const WATCH_MS = 45000
+// An alarm sensor with no reading for this long is reported.
+const OFFLINE_MS = 10 * 60 * 1000
+// A choice for a sensor that Home Assistant no longer has is forgotten after this.
+const FORGET_MS = 7 * 24 * 3600 * 1000
 const RETRY_FIRST_MS = 5000
 const RETRY_MAX_MS = 60000
 const CONNECT_MS = 30000
@@ -98,7 +103,9 @@ const socketAddress = (url) => {
 module.exports = (app, id, {
   WebSocketImpl = globalThis.WebSocket,
   schedule = setTimeout,
-  cancel = clearTimeout
+  cancel = clearTimeout,
+  now = Date.now,
+  save = () => {} // called with the choices whenever the plugin itself changes them
 } = {}) => {
   let socket
   let retryTimer
@@ -111,10 +118,15 @@ module.exports = (app, id, {
   const current = new Map() // entity id -> state object
   const described = new Set() // paths whose metadata was sent
   const raised = new Map() // entity id -> name, for the alarms now active
-  let choices = {} // entity id -> { send: false }, { alarm }, { path } and/or { name }
+  let choices = {} // entity id -> { send: true }, { alarm }, { path }, { name } and/or { gone }
+  let legacy = false // choices written by 0.3.0, where "send" was the default
+  let watchTimer
+  const offlineSince = new Map() // entity id -> when an alarm sensor lost its reading
+  const offlineWarned = new Set()
   let connected = false
 
-  const sends = (entityId) => !(choices[entityId] && choices[entityId].send === false)
+  // A sensor is sent only when it was ticked: new ones start unticked.
+  const sends = (entityId) => !!(choices[entityId] && choices[entityId].send === true)
   // A sensor and a binary sensor may share their Home Assistant id.
   const defaultPath = (entityId) => {
     const [domain, object] = entityId.split('.')
@@ -124,6 +136,15 @@ module.exports = (app, id, {
   const givenName = (entityId) => (choices[entityId] && choices[entityId].name) || ''
   const autoName = (entityId, state) => metaFor(state, deviceOf.get(entityId)).displayName || entityId
   const nameOf = (entityId, state) => givenName(entityId) || autoName(entityId, state)
+  // Another plugin may already publish the path that was chosen.
+  const otherSource = (path) => {
+    try {
+      const node = app.getSelfPath && app.getSelfPath(path)
+      return node && node.$source && node.$source !== id && node.value !== null && node.value !== undefined ? String(node.$source) : ''
+    } catch (e) {
+      return ''
+    }
+  }
 
   const publish = (entityIds, clear = false) => {
     const values = []
@@ -142,11 +163,12 @@ module.exports = (app, id, {
     app.handleMessage(id, { updates: [meta.length ? { values, meta } : { values }] })
   }
 
-  const notify = (entityId, state, message) => app.handleMessage(id, {
+  const METHODS = { normal: [], warn: ['visual'] }
+  const notify = (entityId, state, message, suffix = '') => app.handleMessage(id, {
     updates: [{
       values: [{
-        path: ALARMS + pathFor(entityId).slice(PREFIX.length),
-        value: { state, method: state === 'normal' ? [] : ['visual', 'sound'], message, timestamp: new Date().toISOString() }
+        path: ALARMS + pathFor(entityId).slice(PREFIX.length) + suffix,
+        value: { state, method: METHODS[state] || ['visual', 'sound'], message, timestamp: new Date().toISOString() }
       }]
     }]
   })
@@ -171,6 +193,65 @@ module.exports = (app, id, {
         notify(entityId, 'alarm', name)
       } else if (state.state === 'off' && raised.has(entityId)) clearAlarm(entityId, 'back to normal')
     }
+  }
+
+  const alarmName = (entityId) => (current.has(entityId) ? nameOf(entityId, current.get(entityId)) : givenName(entityId) || entityId)
+  const unreadable = (entityId) => {
+    const state = current.get(entityId)
+    return !state || state.state === 'unavailable' || state.state === 'unknown'
+  }
+  const clearOffline = (entityId) => {
+    offlineSince.delete(entityId)
+    if (offlineWarned.delete(entityId)) notify(entityId, 'normal', `${alarmName(entityId)}: readings are back`, 'Offline')
+  }
+
+  // A sensor marked as an alarm that Home Assistant cannot read protects
+  // nobody, so say so once it has been silent for a while.
+  const watchOffline = () => {
+    // No longer an alarm, or forgotten altogether: nothing left to report.
+    for (const entityId of [...offlineSince.keys(), ...offlineWarned]) {
+      if (!(choices[entityId] && choices[entityId].alarm)) clearOffline(entityId)
+    }
+    for (const entityId of Object.keys(choices)) {
+      if (!choices[entityId].alarm) continue
+      if (!unreadable(entityId)) { clearOffline(entityId); continue }
+      if (!offlineSince.has(entityId)) offlineSince.set(entityId, now())
+      if (now() - offlineSince.get(entityId) >= OFFLINE_MS && !offlineWarned.has(entityId)) {
+        offlineWarned.add(entityId)
+        notify(entityId, 'warn', `${alarmName(entityId)}: no reading from Home Assistant for ${Math.round(OFFLINE_MS / 60000)} minutes, so it cannot raise its alarm`, 'Offline')
+      }
+    }
+  }
+  const watchTick = () => {
+    watchOffline()
+    watchTimer = schedule(watchTick, WATCH_MS)
+  }
+
+  // What was ticked in 0.3.0 stays ticked: only what comes later starts unticked.
+  const migrate = () => {
+    if (!legacy) return false
+    legacy = false
+    for (const entityId of selected) if (!choices[entityId]) choices[entityId] = {}
+    for (const choice of Object.values(choices)) if (choice.send === undefined) choice.send = true
+    return true
+  }
+
+  // Forget the choices of sensors Home Assistant no longer has, after a week.
+  // An alarm is never forgotten by itself: the page offers Forget instead.
+  const sweep = () => {
+    let changed = false
+    for (const entityId of Object.keys(choices)) {
+      const choice = choices[entityId]
+      if (selected.has(entityId)) {
+        if (choice.gone !== undefined) { delete choice.gone; changed = true }
+        continue
+      }
+      if (choice.gone === undefined) { choice.gone = now(); changed = true } else if (!choice.alarm && now() - choice.gone >= FORGET_MS) {
+        delete choices[entityId]
+        changed = true
+      }
+    }
+    return changed
   }
 
   const status = (text) => { if (app.setPluginStatus) app.setPluginStatus(text) }
@@ -272,6 +353,8 @@ module.exports = (app, id, {
           }
           connected = true
           retryMs = RETRY_FIRST_MS
+          const migrated = migrate()
+          if (sweep() || migrated) save(choices)
           publish([...current.keys()])
           watchAlarms([...current.keys()])
           count()
@@ -317,10 +400,21 @@ module.exports = (app, id, {
         binary: entityId.startsWith('binary_sensor.'),
         alarm: !!(choices[entityId] && choices[entityId].alarm),
         path: pathOf(entityId),
-        defaultPath: defaultPath(entityId)
+        defaultPath: defaultPath(entityId),
+        device: deviceOf.get(entityId) || '',
+        otherSource: sends(entityId) ? otherSource(pathOf(entityId)) : ''
       }
     }).sort((a, b) => a.name.localeCompare(b.name))
-    return { connected, sensors, suggestions: SUGGESTIONS }
+    // What was chosen for sensors Home Assistant does not have any more.
+    const gone = connected
+      ? Object.keys(choices).filter((entityId) => !selected.has(entityId)).map((entityId) => ({
+        id: entityId,
+        name: givenName(entityId) || entityId,
+        alarm: !!choices[entityId].alarm,
+        days: choices[entityId].gone === undefined ? 0 : Math.floor((now() - choices[entityId].gone) / 86400000)
+      }))
+      : []
+    return { connected, sensors, gone, suggestions: SUGGESTIONS }
   }
 
   // Applies { entity id: { send, alarm, path, name } } for the listed sensors, all or none.
@@ -330,11 +424,16 @@ module.exports = (app, id, {
     if (!connected) throw new Error('Not connected to Home Assistant, so the sensor choices were not saved')
     const next = { ...choices }
     for (const entityId of Object.keys(wanted || {})) {
+      // Forgetting what was chosen for a sensor Home Assistant no longer has.
+      if (wanted[entityId] && wanted[entityId].forget === true && !selected.has(entityId)) {
+        delete next[entityId]
+        continue
+      }
       if (!current.has(entityId)) continue
       // A page that does not know about names leaves them as they are.
-      const { send, path, alarm, name = givenName(entityId) } = wanted[entityId] || {}
+      const { send = sends(entityId), path, alarm, name = givenName(entityId) } = wanted[entityId] || {}
       const chosen = {}
-      if (send === false) chosen.send = false
+      if (send === true) chosen.send = true
       if (alarm === true && entityId.startsWith('binary_sensor.')) chosen.alarm = true
       const given = tidy(name).slice(0, 100)
       if (given && given !== autoName(entityId, current.get(entityId))) chosen.name = given
@@ -350,14 +449,14 @@ module.exports = (app, id, {
     const taken = new Map()
     for (const entityId of current.keys()) {
       const choice = next[entityId] || {}
-      if (choice.send === false) continue
+      if (choice.send !== true) continue
       const path = choice.path || defaultPath(entityId)
       if (taken.has(path)) throw new Error(`"${path}" is chosen for two sensors`)
       taken.set(path, entityId)
     }
     const changed = [...current.keys()].filter((entityId) => {
       const choice = next[entityId] || {}
-      return (choice.send !== false) !== sends(entityId) || (choice.path || defaultPath(entityId)) !== pathOf(entityId)
+      return (choice.send === true) !== sends(entityId) || (choice.path || defaultPath(entityId)) !== pathOf(entityId)
     })
     const renamed = [...current.keys()].filter((entityId) => ((next[entityId] || {}).name || '') !== givenName(entityId))
     publish(changed, true) // empty the paths they are leaving
@@ -367,6 +466,7 @@ module.exports = (app, id, {
     publish(touched)
     renamed.filter((entityId) => raised.has(entityId)).forEach((entityId) => raised.set(entityId, nameOf(entityId, current.get(entityId))))
     watchAlarms([...current.keys()])
+    watchOffline()
     count()
     return next
   }
@@ -374,7 +474,12 @@ module.exports = (app, id, {
   return {
     list,
     choose,
-    load (stored) { choices = stored || {} },
+    // The file of 0.3.0 has no version: there, everything not unticked was sent.
+    load (stored) {
+      const { $version: version, ...rest } = stored || {}
+      choices = rest
+      legacy = !!stored && !version
+    },
     start ({ url, token, integrations }) {
       this.stop()
       if (!WebSocketImpl) return failure('Copying sensors needs Node.js 22 or later')
@@ -384,6 +489,8 @@ module.exports = (app, id, {
       stopped = false
       retryMs = RETRY_FIRST_MS
       described.clear()
+      cancel(watchTimer)
+      watchTimer = schedule(watchTick, WATCH_MS)
       try {
         connect(url, token.trim(), list)
       } catch (e) {
@@ -395,6 +502,9 @@ module.exports = (app, id, {
       connected = false
       cancel(retryTimer)
       cancel(repeatTimer)
+      cancel(watchTimer)
+      for (const entityId of [...offlineWarned]) clearOffline(entityId)
+      offlineSince.clear()
       const ws = socket
       socket = undefined
       publish([...current.keys()], true)

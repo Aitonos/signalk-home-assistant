@@ -95,24 +95,44 @@ connection is down.
 
 ### Choose sensors and paths
 
-The sensors are listed in *Server → Plugin Config → Home Assistant*.
-Untick the ones you do not want, and give any of the others the Signal K path
-you prefer, for example `environment.inside.refrigerator.temperature`. Common
-paths are suggested for each unit. **Save** applies at once. New sensors arrive
-ticked, under `sensors.homeAssistant`.
+The sensors are listed in *Server → Plugin Config → Home Assistant*, grouped by
+Home Assistant device, so that what a device offers is chosen together: a
+temperature probe may give its temperature and battery but not its humidity, a
+smart plug its power but not its current. **New sensors start unticked**: only
+what you tick goes to Signal K, under `sensors.homeAssistant`. Tick a device
+to tick all of its sensors, or **Select all**. **Save** applies at once, and the
+list follows Home Assistant by itself: a new sensor shows up within ten seconds.
 
-Each sensor also has a name box. What you type is the name Signal K and the
-apps that read it show, and the one used in alarm messages. An empty box keeps
-the automatic "Device: Sensor" name. Nothing is changed in Home Assistant.
+**Edit** next to a sensor opens its name and path boxes. Give it the Signal K
+path you prefer, for example `environment.inside.refrigerator.temperature`; common
+paths are suggested for each unit. If another source already publishes the path
+you choose, the list says so. What you type as a name is the one Signal K and
+the apps that read it show, and the one used in alarm messages. An empty box
+keeps the automatic "Device: Sensor" name. Nothing is changed in Home Assistant.
 Both boxes start filled in, ready to edit, and the ↺ button next to each one
 puts the default back. To see the suggested paths, empty the path box.
+
+A sensor you untick stays empty in Signal K until Signal K restarts; Signal K
+keeps a path it has seen. Your choices for sensors that Home Assistant no longer
+has are listed under **No longer in Home Assistant**, and forgotten after a week.
+The exception is an alarm, which is kept until you press **Forget**. When Home
+Assistant has no sensors left from the integrations you list, the page says so:
+that is the time to untick the option, and the plugin has nothing left to do.
 
 ### Alarms
 
 Tick **Alarm when on** next to a smoke, gas or water sensor. When it turns on,
 Signal K raises an alarm, `notifications.sensors.homeAssistant.<name>`, and it
 clears when the sensor reads off again. A sensor that stops answering keeps its
-alarm. A notification plugin such as Alert Center can send it to your phone.
+alarm. Use it only for sensors that read on when something is wrong, not for one
+that reads on when all is well, such as mains power present. A notification
+plugin such as Alert Center can send the alarm to your phone.
+
+A sensor marked as an alarm that Home Assistant cannot read for ten minutes (it
+is unavailable, no longer exists, or the connection to Home Assistant is down)
+cannot raise its alarm, so Signal K raises a warning about it,
+`notifications.sensors.homeAssistant.<name>Offline`, without sound, and clears
+it when the readings are back.
 
 This is not a replacement for the detector's own siren: it needs Home
 Assistant, Signal K and the sensor's connection to be working, and sensors that
@@ -120,7 +140,7 @@ report through a cloud also need Internet.
 
 Paths used to steer the boat or raise alarms (`navigation`, `steering`,
 `notifications`, wind and depth) are not accepted. If another source already
-writes to the path you choose, the two will take turns on it.
+writes to the path you choose, the two will take turns on it, and the list warns you.
 
 It only reads. The token gives full access to Home Assistant and is kept in the
 plugin settings on the Signal K server, so it is also part of any backup of

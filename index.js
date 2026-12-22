@@ -31,7 +31,15 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
   let newWindow = false
   let routed = false
   let stopWatchdog = () => {}
-  const sensors = sensorBridge(app, 'signalk-home-assistant')
+  const sensors = sensorBridge(app, 'signalk-home-assistant', {
+    save: (chosen) => {
+      try {
+        writeChoices(chosen)
+      } catch (e) {
+        if (app.error) app.error(`Cannot save the sensor choices: ${e.message}`)
+      }
+    }
+  })
 
   const plugin = {
     id: 'signalk-home-assistant',
@@ -139,13 +147,20 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
 
   const choicesFile = () => path.join(app.getDataDirPath(), 'sensors.json')
 
+  // No file yet: nothing was chosen, so nothing is sent until something is ticked.
   const storedChoices = () => {
     try {
       return JSON.parse(fs.readFileSync(choicesFile(), 'utf8'))
     } catch (e) {
       if (e.code !== 'ENOENT' && app.error) app.error(`Cannot read the sensor choices: ${e.message}`)
-      return {}
+      return { $version: 2 }
     }
+  }
+
+  // Written aside and renamed: a power cut must not lose the choices.
+  function writeChoices (chosen) {
+    fs.writeFileSync(`${choicesFile()}.new`, JSON.stringify({ $version: 2, ...chosen }, null, 2))
+    fs.renameSync(`${choicesFile()}.new`, choicesFile())
   }
 
   // Signal K only lets a logged in administrator reach these routes.
@@ -159,9 +174,7 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
         return res.status(400).json({ error: e.message })
       }
       try {
-        // Written aside and renamed: a power cut must not lose the choices.
-        fs.writeFileSync(`${choicesFile()}.new`, JSON.stringify(chosen, null, 2))
-        fs.renameSync(`${choicesFile()}.new`, choicesFile())
+        writeChoices(chosen)
       } catch (e) {
         return res.status(500).json({ error: `Applied, but not saved: ${e.message}` })
       }

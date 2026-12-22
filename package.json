@@ -1,7 +1,7 @@
 {
   "name": "signalk-home-assistant",
-  "version": "0.3.0",
-  "description": "Home Assistant for Signal K: a shortcut and watchdog, its sensors in Signal K with names and paths you choose, and alarms from smoke, gas or water sensors",
+  "version": "0.4.0",
+  "description": "Home Assistant for Signal K: a shortcut and watchdog, its sensors in Signal K, chosen by device, with the names and paths you pick, and alarms from smoke, gas or water sensors",
   "main": "index.js",
   "keywords": [
     "signalk-node-server-plugin",
@@ -50,6 +50,6 @@
     "url": "https://github.com/Aitonos/signalk-home-assistant/issues"
   },
   "scripts": {
-    "test": "node test/shortcut.test.js && node test/sensors.test.js"
+    "test": "node test/shortcut.test.js && node test/sensors.test.js && node test/panel.test.js"
   }
 }
