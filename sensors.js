@@ -113,8 +113,11 @@ module.exports = (app, id, {
   let retryMs = RETRY_FIRST_MS
   let stopped = true
   let selected = new Set()
-  let devices = new Map() // device id -> name
+  let devices = new Map() // device id -> { name, manufacturer, model, ... }
   let deviceOf = new Map() // entity id -> device name
+  let deviceIdOf = new Map() // entity id -> device id
+  let platformOf = new Map() // entity id -> integration
+  let found = [] // [{ name, count }]: the integrations that have sensors
   const current = new Map() // entity id -> state object
   const described = new Set() // paths whose metadata was sent
   const raised = new Map() // entity id -> name, for the alarms now active
@@ -334,9 +337,24 @@ module.exports = (app, id, {
           ws.close()
           drop()
         } else if (message.id === devicesId) {
-          devices = new Map(message.result.map((d) => [d.id, d.name_by_user || d.name]))
+          devices = new Map(message.result.map((d) => [d.id, {
+            name: d.name_by_user || d.name,
+            manufacturer: d.manufacturer || '',
+            model: d.model || '',
+            version: d.sw_version || '',
+            serial: d.serial_number || '',
+            ids: (d.identifiers || []).map((i) => String(i[1]))
+          }]))
         } else if (message.id === registryId) {
-          deviceOf = new Map(message.result.map((e) => [e.entity_id, devices.get(e.device_id)]))
+          deviceOf = new Map(message.result.map((e) => [e.entity_id, (devices.get(e.device_id) || {}).name]))
+          deviceIdOf = new Map(message.result.filter((e) => e.device_id).map((e) => [e.entity_id, e.device_id]))
+          platformOf = new Map(message.result.map((e) => [e.entity_id, e.platform]))
+          const count = {}
+          for (const e of message.result) {
+            if (!DOMAINS.includes(e.entity_id.split('.')[0]) || e.disabled_by || e.entity_category === 'config') continue
+            count[e.platform] = (count[e.platform] || 0) + 1
+          }
+          found = Object.entries(count).map(([name, n]) => ({ name, count: n })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
           const before = selected
           selected = new Set(message.result
             .filter((e) => integrations.includes(e.platform) && !e.disabled_by && e.entity_category !== 'config')
@@ -402,9 +420,21 @@ module.exports = (app, id, {
         path: pathOf(entityId),
         defaultPath: defaultPath(entityId),
         device: deviceOf.get(entityId) || '',
+        deviceId: deviceIdOf.get(entityId) || '',
+        lastUpdate: state.last_reported || state.last_updated || '',
         otherSource: sends(entityId) ? otherSource(pathOf(entityId)) : ''
       }
     }).sort((a, b) => a.name.localeCompare(b.name))
+    // What identifies each device: the page shows it so that they can be told apart.
+    const about = {}
+    for (const s of sensors) {
+      if (!s.deviceId) continue
+      if (!about[s.deviceId]) {
+        const d = devices.get(s.deviceId) || {}
+        about[s.deviceId] = { manufacturer: d.manufacturer || '', model: d.model || '', version: d.version || '', serial: d.serial || '', id: (d.ids || [])[0] || '', integration: platformOf.get(s.id) || '', lastUpdate: '' }
+      }
+      if (s.lastUpdate > about[s.deviceId].lastUpdate) about[s.deviceId].lastUpdate = s.lastUpdate
+    }
     // What was chosen for sensors Home Assistant does not have any more.
     const gone = connected
       ? Object.keys(choices).filter((entityId) => !selected.has(entityId)).map((entityId) => ({
@@ -414,7 +444,7 @@ module.exports = (app, id, {
         days: choices[entityId].gone === undefined ? 0 : Math.floor((now() - choices[entityId].gone) / 86400000)
       }))
       : []
-    return { connected, sensors, gone, suggestions: SUGGESTIONS }
+    return { connected, sensors, devices: about, found, gone, suggestions: SUGGESTIONS }
   }
 
   // Applies { entity id: { send, alarm, path, name } } for the listed sensors, all or none.

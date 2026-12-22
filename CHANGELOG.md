@@ -7,9 +7,17 @@ Fewer paths, chosen by device, and a warning when an alarm sensor goes silent.
 - **New sensors start unticked.** Only what you tick goes to Signal K. What you
   had ticked in 0.3.0 and saved stays as it was. If you had never saved the list,
   the sensors were all being sent and now none is: tick the ones you want.
-- **Grouped by device.** A device block with its own tick box, so that you
-  choose together what a temperature probe or a smart plug offers. The name and
-  path boxes are behind **Edit**, which makes the list much shorter.
+- **Three blocks that fold.** The settings page is now A. Shortcut, B. Sensors
+  and C. List of sensors, with the field names in bold.
+- **Grouped by device, folded and numbered.** A numbered block for each device,
+  with its own tick box, so that you choose together what a temperature probe or
+  a smart plug offers. Unfold only the ones you need; the name and path boxes are
+  behind **Edit**, which makes the list much shorter.
+- **Tell devices apart.** An unfolded device shows its integration, make, model,
+  ID, serial number and version, when it was last updated, and a link to its page
+  in Home Assistant.
+- **Integrations found.** The page lists the integrations your Home Assistant has
+  sensors from, and what they are, to add or remove with a click.
 - **The list follows Home Assistant.** The page refreshes every ten seconds, so
   a new or vanished sensor shows up without reloading.
 - **Stale choices.** Choices for sensors Home Assistant no longer has are listed
@@ -20,8 +28,9 @@ Fewer paths, chosen by device, and a warning when an alarm sensor goes silent.
   `notifications.sensors.homeAssistant.<name>Offline`, without sound.
 - **Path in use.** The list says when another source already publishes the path
   you chose.
-- Clearer help: what "Alarm when on" is for, that a path you untick stays empty
-  until Signal K restarts, and a message when there is nothing left to copy.
+- Clearer texts: what the alarm box is for, what `{host}` stands for, that a
+  path you untick stays empty until Signal K restarts, and a message when there
+  is nothing left to copy.
 
 ## 0.3.0 - 2026-12-17
 

@@ -56,7 +56,9 @@ shortcut works whether you reach the boat by name or by IP address.
 If Home Assistant runs on another machine or port, set its address in
 *Server → Plugin Config → Home Assistant*, for example
 `http://homeassistant.local:8123/`. `{host}` in the address is replaced by the
-host name you opened Signal K with.
+address you used to open Signal K, in your browser: the boat's network name or
+IP address, or the one a VPN gives you. So the same shortcut works wherever you
+are, with no address to change.
 
 ## Watchdog
 
@@ -86,22 +88,37 @@ other Signal K app. You need a long-lived access token: in Home Assistant open
 your profile, then **Security**, **Long-lived access tokens**, **Create token**,
 and paste it in the plugin settings.
 
-The sensors and binary sensors of the integrations you list (by default `tuya`
-and `zha`) appear under `sensors.homeAssistant`, named after their Home
-Assistant id. Temperatures are converted to kelvin, percentages to ratios and so
-on, so Signal K apps show them in your own units. On/off sensors are 1 or 0. A
-sensor Home Assistant cannot reach has no value, and so do all of them while the
-connection is down.
+The sensors and binary sensors of the integrations you list appear under
+`sensors.homeAssistant`, named after their Home Assistant id. The page lists the
+integrations your Home Assistant has sensors from, such as `tuya` (Tuya devices)
+or `zha` (Zigbee devices run by Home Assistant), and a click adds or removes
+one. By default it copies `tuya` and `zha`. Do not add integrations that already
+get their data from Signal K, such as `rest` or `template` sensors, or it would
+come back to Signal K. Temperatures are converted to kelvin, percentages to
+ratios and so on, so Signal K apps show them in your own units. On/off sensors
+are 1 or 0. A sensor Home Assistant cannot reach has no value, and so do all of
+them while the connection is down.
 
 ### Choose sensors and paths
 
-The sensors are listed in *Server → Plugin Config → Home Assistant*, grouped by
-Home Assistant device, so that what a device offers is chosen together: a
-temperature probe may give its temperature and battery but not its humidity, a
-smart plug its power but not its current. **New sensors start unticked**: only
-what you tick goes to Signal K, under `sensors.homeAssistant`. Tick a device
-to tick all of its sensors, or **Select all**. **Save** applies at once, and the
-list follows Home Assistant by itself: a new sensor shows up within ten seconds.
+The settings page has three blocks that fold: **A. Shortcut**, **B. Sensors**
+and **C. List of sensors**. The list is in *Server → Plugin Config → Home
+Assistant*, in numbered blocks, one for each Home Assistant device, so that what
+a device offers is chosen together: a temperature probe may give its temperature
+and battery but not its humidity, a smart plug its power but not its current.
+Each device is folded: unfold the ones you need. The box next to its name ticks
+all its sensors, and the list shows when something inside is ticked.
+
+Unfolded, a device shows what identifies it: the integration, make and model,
+its ID, serial number and version when Home Assistant has them, and **Last
+update**, when Home Assistant last updated a value of it (not always the last
+time the device spoke). **Open in Home Assistant** goes to the device's page
+there, where you can rename, disable or delete it. A filter unfolds the devices
+it finds.
+
+**New sensors start unticked**: only what you tick goes to Signal K, under
+`sensors.homeAssistant`. **Save** applies at once, and the list follows Home
+Assistant by itself: a new sensor shows up within ten seconds.
 
 **Edit** next to a sensor opens its name and path boxes. Give it the Signal K
 path you prefer, for example `environment.inside.refrigerator.temperature`; common
@@ -112,21 +129,24 @@ keeps the automatic "Device: Sensor" name. Nothing is changed in Home Assistant.
 Both boxes start filled in, ready to edit, and the ↺ button next to each one
 puts the default back. To see the suggested paths, empty the path box.
 
-A sensor you untick stays empty in Signal K until Signal K restarts; Signal K
-keeps a path it has seen. Your choices for sensors that Home Assistant no longer
-has are listed under **No longer in Home Assistant**, and forgotten after a week.
-The exception is an alarm, which is kept until you press **Forget**. When Home
+A sensor you untick stops sending. Signal K keeps showing its path, empty, until
+Signal K restarts. Your choices for sensors that Home Assistant no longer has are
+listed under **No longer in Home Assistant**, and forgotten after a week. The
+exception is an alarm, which is kept until you press **Forget**. When Home
 Assistant has no sensors left from the integrations you list, the page says so:
 that is the time to untick the option, and the plugin has nothing left to do.
 
 ### Alarms
 
-Tick **Alarm when on** next to a smoke, gas or water sensor. When it turns on,
-Signal K raises an alarm, `notifications.sensors.homeAssistant.<name>`, and it
-clears when the sensor reads off again. A sensor that stops answering keeps its
-alarm. Use it only for sensors that read on when something is wrong, not for one
-that reads on when all is well, such as mains power present. A notification
-plugin such as Alert Center can send the alarm to your phone.
+A sensor and its alarm are two things. The sensor is a value, 1 or 0, that
+Signal K shows. Tick **Also raise an alarm when it turns on** next to a smoke,
+gas or water detector, and when it turns on Signal K also raises an alarm,
+`notifications.sensors.homeAssistant.<name>`, which clears when the sensor reads
+off again. The alarm is what sounds a siren and reaches your phone through a
+notification plugin such as Alert Center; without it the sensor only shows its
+value. A sensor that stops answering keeps its alarm. Use it only for sensors
+that read on when something is wrong, not for one that reads on when all is
+well, such as mains power present.
 
 A sensor marked as an alarm that Home Assistant cannot read for ten minutes (it
 is unavailable, no longer exists, or the connection to Home Assistant is down)

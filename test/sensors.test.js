@@ -133,11 +133,14 @@ const b5 = make(app, 'x', { WebSocketImpl: Socket, schedule: () => 1, cancel: ()
 b5.start({ url: 'http://{host}:8123/', token: 'T', integrations: 'tuya' })
 const s5 = sockets[sockets.length - 1]
 s5.say({ type: 'auth_ok' })
-s5.say({ type: 'result', id: s5.last('config/device_registry/list').id, success: true, result: [{ id: 'd1', name: 'Tuya name', name_by_user: 'Cooler' }] })
+s5.say({ type: 'result', id: s5.last('config/device_registry/list').id, success: true, result: [{ id: 'd1', name: 'Tuya name', name_by_user: 'Cooler', manufacturer: 'Acme', model: 'T1', sw_version: '1.2', identifiers: [['tuya', 'abc123']] }] })
 s5.say({ type: 'result', id: s5.last('config/entity_registry/list').id, success: true, result: [{ entity_id: 'sensor.fridge', platform: 'tuya', device_id: 'd1' }] })
-s5.say({ type: 'result', id: s5.last('get_states').id, success: true, result: [state('sensor.fridge', '8', '\u00b0C', 'Cooler Temperature')] })
+s5.say({ type: 'result', id: s5.last('get_states').id, success: true, result: [Object.assign(state('sensor.fridge', '8', '\u00b0C', 'Cooler Temperature'), { last_updated: '2026-12-22T09:53:08+00:00' })] })
 check('name shown with the device apart', b5.list().sensors[0].name, 'Cooler: Temperature')
 check('device named for the page', b5.list().sensors[0].device, 'Cooler')
+check('device identified for the page', JSON.stringify(b5.list().devices.d1), JSON.stringify({ manufacturer: 'Acme', model: 'T1', version: '1.2', serial: '', id: 'abc123', integration: 'tuya', lastUpdate: '2026-12-22T09:53:08+00:00' }))
+check('sensors carry the device id and the last update', b5.list().sensors[0].deviceId + '|' + b5.list().sensors[0].lastUpdate, 'd1|2026-12-22T09:53:08+00:00')
+check('integrations found, with their sensors', JSON.stringify(b5.list().found), '[{"name":"tuya","count":1}]')
 b5.stop()
 
 // Node 22 gives only an error for a failed connection, and nothing at all from
