@@ -101,7 +101,7 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
         type: 'string',
         title: 'Integrations to copy',
         description:
-          'Home Assistant integrations whose sensors are copied, separated by commas. Leave out the Signal K integration, or its data would come back to Signal K.',
+          'Names of Home Assistant integrations, separated by commas: tuya for Tuya devices, zha for Zigbee devices run by Home Assistant. Do not add integrations that already get their data from Signal K, or that data would come back to Signal K.',
         default: 'tuya, zha'
       }
     }

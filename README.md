@@ -93,8 +93,8 @@ The sensors and binary sensors of the integrations you list appear under
 integrations your Home Assistant has sensors from, such as `tuya` (Tuya devices)
 or `zha` (Zigbee devices run by Home Assistant), and a click adds or removes
 one. By default it copies `tuya` and `zha`. Do not add integrations that already
-get their data from Signal K, such as `rest` or `template` sensors, or it would
-come back to Signal K. Temperatures are converted to kelvin, percentages to
+get their data from Signal K, such as `rest` or `template` sensors, or that data
+would come back to Signal K. Temperatures are converted to kelvin, percentages to
 ratios and so on, so Signal K apps show them in your own units. On/off sensors
 are 1 or 0. A sensor Home Assistant cannot reach has no value, and so do all of
 them while the connection is down.
