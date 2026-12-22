@@ -13,6 +13,7 @@ const RETRY_FIRST_MS = 5000
 const RETRY_MAX_MS = 60000
 const CONNECT_MS = 30000
 const DOMAINS = ['sensor', 'binary_sensor']
+const LOOPING = ['signalk_ha']
 const PATH = /^[A-Za-z0-9]+(\.[A-Za-z0-9]+)+$/
 // Paths that steer the boat or raise alarms: a cloud sensor must not feed them.
 const RESERVED = /^(navigation|steering|notifications|environment\.wind|environment\.depth)(\.|$)/
@@ -127,6 +128,7 @@ module.exports = (app, id, {
   const offlineSince = new Map() // entity id -> when an alarm sensor lost its reading
   const offlineWarned = new Set()
   let connected = false
+  let skipped = [] // listed integrations that were left out
 
   // A sensor is sent only when it was ticked: new ones start unticked.
   const sends = (entityId) => !!(choices[entityId] && choices[entityId].send === true)
@@ -258,7 +260,7 @@ module.exports = (app, id, {
   }
 
   const status = (text) => { if (app.setPluginStatus) app.setPluginStatus(text) }
-  const count = () => status(`${[...current.keys()].filter(sends).length} of ${current.size} Home Assistant sensors in Signal K`)
+  const count = () => status(`${[...current.keys()].filter(sends).length} of ${current.size} Home Assistant sensors in Signal K` + (skipped.length ? ` (${skipped.join(', ')} left out: its data would go round in a circle)` : ''))
   const failure = (text) => { if (app.setPluginError) app.setPluginError(text) }
 
   function connect (url, token, integrations) {
@@ -514,8 +516,11 @@ module.exports = (app, id, {
       this.stop()
       if (!WebSocketImpl) return failure('Copying sensors needs Node.js 22 or later')
       if (!token) return failure('Paste a Home Assistant access token to copy its sensors')
-      const list = String(integrations || '').split(',').map((s) => s.trim()).filter(Boolean)
-      if (!list.length) return failure('Name at least one Home Assistant integration to copy')
+      const named = String(integrations || '').split(',').map((s) => s.trim()).filter(Boolean)
+      // Its sensors hold Signal K data: copying them would send it round in a circle.
+      skipped = named.filter((name) => LOOPING.includes(name))
+      const list = named.filter((name) => !LOOPING.includes(name))
+      if (!list.length) return failure('Name at least one Home Assistant integration to copy, other than the Signal K one')
       stopped = false
       retryMs = RETRY_FIRST_MS
       described.clear()

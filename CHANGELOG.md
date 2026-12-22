@@ -16,8 +16,11 @@ Fewer paths, chosen by device, and a warning when an alarm sensor goes silent.
 - **Tell devices apart.** An unfolded device shows its integration, make, model,
   ID, serial number and version, when it was last updated, and a link to its page
   in Home Assistant.
-- **Integrations found.** The page lists the integrations your Home Assistant has
-  sensors from, and what they are, to add or remove with a click.
+- **Integrations to copy is a list.** A folded list with a tick box for each
+  integration your Home Assistant has sensors from, with its number of sensors
+  and what it is, in groups. The integrations that bring Signal K data into Home
+  Assistant (`signalk_ha`, `rest`, `template`) cannot be ticked, so the data can
+  no longer go round in a circle; `signalk_ha` is also left out if typed.
 - **The list follows Home Assistant.** The page refreshes every ten seconds, so
   a new or vanished sensor shows up without reloading.
 - **Stale choices.** Choices for sensors Home Assistant no longer has are listed

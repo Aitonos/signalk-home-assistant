@@ -323,6 +323,23 @@ m5.reload(two, twoStates('off'))
 check('another source on the path is reported', m5.bridge.list().sensors.map((s) => s.id + ':' + s.otherSource).join(), 'sensor.fridge:signalk-zigbee.main,binary_sensor.smoke:')
 m5.bridge.stop()
 
+// the Signal K integration is never copied, whatever is listed
+const loopStatus = []
+const loopApp = Object.assign({}, app, { setPluginStatus: (s) => loopStatus.push(s), setPluginError: (s) => loopStatus.push('ERROR ' + s) })
+const looping = make(loopApp, 'x', { WebSocketImpl: Socket, schedule: () => 1, cancel: () => {} })
+looping.load({ $version: 2, 'sensor.fridge': { send: true } })
+looping.start({ url: 'http://{host}:8123/', token: 'T', integrations: 'tuya, signalk_ha' })
+const sl = sockets[sockets.length - 1]
+sl.say({ type: 'auth_ok' })
+sl.say({ type: 'result', id: sl.last('config/entity_registry/list').id, success: true, result: registry })
+sl.say({ type: 'result', id: sl.last('get_states').id, success: true, result: [state('sensor.fridge', '8', '\u00b0C', 'Fridge'), state('sensor.from_signalk', '1')] })
+check('its sensors are not copied', looping.list().sensors.map((s) => s.id).join(), 'sensor.fridge')
+check('and the status says so', loopStatus.slice(-1)[0], '1 of 1 Home Assistant sensors in Signal K (signalk_ha left out: its data would go round in a circle)')
+looping.stop()
+const before5 = sockets.length
+looping.start({ url: 'http://{host}:8123/', token: 'T', integrations: 'signalk_ha' })
+check('listed alone it is refused', sockets.length + '|' + loopStatus.slice(-1)[0], before5 + '|ERROR Name at least one Home Assistant integration to copy, other than the Signal K one')
+
 // the real WebSocket of this Node, against a closed port
 const real = []
 const b7 = make({ setPluginError: () => {} }, 'x', { schedule: (f, ms) => { real.push(ms); return real.length }, cancel: () => {} })
