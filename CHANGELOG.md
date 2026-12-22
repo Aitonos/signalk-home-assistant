@@ -24,6 +24,9 @@ Fewer paths, chosen by device, and a warning when an alarm sensor goes silent.
   sensors. The integrations that bring Signal K data into Home Assistant
   (`signalk_ha`, `rest`, `template`) are not offered, so the data can no longer
   go round in a circle; `signalk_ha` is also left out if typed.
+- **Home Assistant on another device.** The help and the README now say to write
+  its real address instead of `{host}`, because for the Signal K server `{host}`
+  means itself.
 - **The token is with the address.** Block A holds the address, the page and the
   access token.
 - **Stale choices.** Choices for sensors Home Assistant no longer has are

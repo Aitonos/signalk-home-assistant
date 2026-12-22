@@ -54,7 +54,7 @@ module.exports = (app, { check = probe, schedule = setTimeout, cancel = clearTim
         type: 'string',
         title: 'Home Assistant address',
         description:
-          '{host} stands for the host name you opened Signal K with. Change this only if Home Assistant runs on another machine or port.',
+          '{host} stands for the host name you opened Signal K with. Change this if Home Assistant runs on another machine or port, and then write its real address, such as http://192.168.1.50:8123/, because for the Signal K server {host} means itself.',
         default: DEFAULT_URL
       },
       page: {

@@ -308,7 +308,7 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
       return h('div', null,
         data && data.version && h('p', { className: 'text-secondary mb-0' }, 'Installed version: ' + data.version),
         section('shortcut', 'A. Shortcut and connection', h('div', null,
-          field('url', 'Home Assistant address', 'The address you used to open Signal K replaces {host}, so the same shortcut works on the boat’s network and through a VPN.'),
+          field('url', 'Home Assistant address', 'The address you used to open Signal K replaces {host}, so the same shortcut works on the boat’s network and through a VPN. If Home Assistant runs on another device, write its real address instead, such as http://192.168.1.50:8123/: the Signal K server uses it too, and for the server {host} means itself.'),
           field('page', 'Page to open', 'Leave empty for the home page, or enter a dashboard, such as dashboard-boat/overview.', undefined, 'newWindow', 'Open in a new window'),
           field('token', 'Home Assistant access token', 'Only needed to copy sensors (block B). In Home Assistant: your profile, Security, Long-lived access tokens. The token gives full access to Home Assistant and is stored on the Signal K server.', { type: 'password', autoComplete: 'new-password' }),
           tick('watchdog', 'Warn if Home Assistant stops responding', 'The Signal K server does the check. In this check, {host} means the server itself.'),

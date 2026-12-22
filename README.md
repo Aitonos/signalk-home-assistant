@@ -60,6 +60,15 @@ address you used to open Signal K, in your browser: the boat's network name or
 IP address, or the one a VPN gives you. So the same shortcut works wherever you
 are, with no address to change.
 
+**Home Assistant on another device.** Write its real address, such as
+`http://192.168.1.50:8123/`, and not `{host}`. The Signal K server uses the same
+address to check Home Assistant and to copy its sensors, and for the server
+`{host}` means the Signal K server itself, so it would look in the wrong place.
+The address has to work from your browser and from the Signal K server at once;
+there is no separate address for each yet. An `https` address with its own
+(self-signed) certificate is accepted by the watchdog, but not yet for copying
+sensors.
+
 ## Watchdog
 
 Tick **Warn if Home Assistant stops responding** and the Signal K server checks
