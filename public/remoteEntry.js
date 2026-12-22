@@ -121,9 +121,16 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
         }
       }
 
-      var field = function (key, label, help, extra) {
+      // The title may carry a tick box, written in brackets after the name.
+      var field = function (key, label, help, extra, tickKey, tickLabel) {
         return h('div', { className: 'mb-3' },
-          h('label', { className: 'form-label fw-bold', htmlFor: 'ha-' + key }, label),
+          tickKey ? h('div', { className: 'd-flex flex-wrap align-items-baseline gap-1 mb-2' },
+            h('label', { className: 'fw-bold', htmlFor: 'ha-' + key }, label),
+            h('span', { className: 'fw-bold' }, '('),
+            h('input', { id: 'ha-' + tickKey, className: 'form-check-input', type: 'checkbox', checked: !!settings[tickKey], onChange: function (e) { set(tickKey, e.target.checked) } }),
+            h('label', { className: 'fw-bold', htmlFor: 'ha-' + tickKey }, tickLabel),
+            h('span', { className: 'fw-bold' }, ')'))
+          : h('label', { className: 'form-label fw-bold', htmlFor: 'ha-' + key }, label),
           h('input', Object.assign({ id: 'ha-' + key, className: 'form-control', type: 'text', value: settings[key], onChange: function (e) { set(key, extra && extra.type === 'number' ? Number(e.target.value) : e.target.value) } }, extra)),
           help && h('div', { className: 'form-text' }, help))
       }
@@ -302,8 +309,7 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
         data && data.version && h('p', { className: 'text-secondary mb-0' }, 'Installed version: ' + data.version),
         section('shortcut', 'A. Shortcut and connection', h('div', null,
           field('url', 'Home Assistant address', 'The address you used to open Signal K replaces {host}, so the same shortcut works on the boat’s network and through a VPN.'),
-          field('page', 'Page to open', 'Leave empty for the home page, or enter a dashboard, such as dashboard-boat/overview.'),
-          tick('newWindow', 'Open in a new window'),
+          field('page', 'Page to open', 'Leave empty for the home page, or enter a dashboard, such as dashboard-boat/overview.', undefined, 'newWindow', 'Open in a new window'),
           field('token', 'Home Assistant access token', 'Only needed to copy sensors (block B). In Home Assistant: your profile, Security, Long-lived access tokens. The token gives full access to Home Assistant and is stored on the Signal K server.', { type: 'password', autoComplete: 'new-password' }),
           tick('watchdog', 'Warn if Home Assistant stops responding', 'The Signal K server does the check. In this check, {host} means the server itself.'),
           settings.watchdog && field('watchdogMinutes', 'Minutes between checks', null, { type: 'number', min: 1 }))),
