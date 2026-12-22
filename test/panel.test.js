@@ -79,7 +79,7 @@ const text = (node) => (node.children || []).map((c) => (typeof c === 'object' ?
   const pathLabel = 'Signal K path of Probe: Temperature'
 
   check('the list follows Home Assistant every ten seconds', delays.includes(10000), true)
-  check('three blocks, lettered', render().filter((n) => n.type === 'h5').map((n) => text(n).replace(/^[\u25b8\u25be]/, '')).join('|'), 'A. Shortcut and connection|B. Sensors|C. List of sensors')
+  check('three blocks, lettered', render().filter((n) => n.type === 'h5').map((n) => text(n).replace(/^[\u25b8\u25be]/, '')).join('|'), 'A. Shortcut and connection|B. Sensor integrations into Signal K|C. List of sensors')
   check('field names are in bold', render().find((n) => n.props.htmlFor === 'ha-url').props.className, 'form-label fw-bold')
   check('devices are numbered in the order shown', render().filter((n) => n.props.id && n.props.id.startsWith('ha-device-')).map((n) => n.props.id).join(), 'ha-device-dP,ha-device-dS,ha-device-none')
   check('the number is part of the label', labelFor(render(), 'ha-device-dP') + '|' + labelFor(render(), 'ha-device-dS') + '|' + labelFor(render(), 'ha-device-none'), '1. Probe|2. Smoke|3. Other sensors')
@@ -90,7 +90,8 @@ const text = (node) => (node.children || []).map((c) => (typeof c === 'object' ?
   check('a device without update says none', render().some((n) => n.type === 'span' && text(n) === 'Last update: None'), true)
   render().find((n) => n.props['aria-label'] === 'Unfold 1. Probe').props.onClick()
   check('unfolding shows its sensors', render().some((n) => n.props.id === 'ha-send-a'), true)
-  check('and what identifies it', render().some((n) => n.type === 'div' && n.props.className === 'small text-secondary ps-4 py-1' && text(n).startsWith('Tuya \u00b7 Acme T1 \u00b7 ID abcdef012345\u2026 \u00b7 Version 1.2')), true)
+  check('and what identifies it', render().some((n) => n.type === 'div' && n.props.className === 'small text-secondary ps-4 py-1' && text(n).startsWith('Acme T1 \u00b7 ID abcdef012345\u2026 \u00b7 Version 1.2')), true)
+  check('the device header names where it comes from', render().some((n) => n.type === 'span' && String(n.props.className).startsWith('badge') && text(n) === 'Tuya'), true)
   check('with a link to its page in Home Assistant', render().find((n) => n.type === 'a').props.href, 'http://localhost:8123/config/devices/device/dP')
   check('the path is shown for what is sent', render().some((n) => n.props.className === 'small text-secondary ps-4' && text(n) === 'sensors.homeAssistant.a'), true)
   render().find((n) => n.props['aria-label'] === 'Unfold 2. Smoke').props.onClick()
@@ -118,7 +119,7 @@ const text = (node) => (node.children || []).map((c) => (typeof c === 'object' ?
   check('address, page and token come together, before the sensors', order.join(), 'ha-url,ha-page,ha-token,ha-sensors')
   // integrations found
   check('the integrations are folded, with what is ticked', render().some((n) => n.type === 'span' && text(n) === 'Tuya') + '|' + render().some((n) => n.props.id === 'ha-int-tuya'), 'true|false')
-  render().find((n) => n.props['aria-label'] === 'Unfold integrations to copy').props.onClick()
+  render().find((n) => n.props['aria-label'] === 'Unfold integrations to be copied').props.onClick()
   check('only devices are offered, with capitals', render().filter((n) => n.props.id && n.props.id.startsWith('ha-int-')).map((n) => labelFor(render(), n.props.id)).join('|'), 'Tuya (3)|Odd (1)')
   check('what brings Signal K data back, or is no device, is not offered', render().some((n) => n.props.id === 'ha-int-rest'), false)
   check('a ticked one is ticked', render().find((n) => n.props.id === 'ha-int-tuya').props.checked, true)
@@ -130,7 +131,7 @@ const text = (node) => (node.children || []).map((c) => (typeof c === 'object' ?
   render().find((n) => n.props.id === 'ha-int-tuya').props.onChange()
   check('and ticking it again puts it back', render().find((n) => n.props.id === 'ha-int-tuya').props.checked, true)
   check('no text box while the list is shown', render().some((n) => n.props.id === 'ha-integrations'), false)
-  render().find((n) => n.props['aria-label'] === 'Fold integrations to copy').props.onClick()
+  render().find((n) => n.props['aria-label'] === 'Fold integrations to be copied').props.onClick()
 
   // Edit opens the boxes
   render().find((n) => n.type === 'button' && text(n) === 'Edit').props.onClick()

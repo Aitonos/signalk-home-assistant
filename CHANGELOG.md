@@ -8,7 +8,7 @@ Fewer paths, chosen by device, and a warning when an alarm sensor goes silent.
   had ticked in 0.3.0 and saved stays as it was. If you had never saved the list,
   the sensors were all being sent and now none is: tick the ones you want.
 - **Three blocks that fold.** The settings page is now A. Shortcut and connection,
-  B. Sensors and C. List of sensors, with the field names in bold.
+  B. Sensor integrations into Signal K and C. List of sensors, with the field names in bold.
 - **Grouped by device, folded and numbered.** A numbered block for each device,
   with its own tick box, so that you choose together what a temperature probe or
   a smart plug offers. Unfold only the ones you need; the name and path boxes are
@@ -16,7 +16,7 @@ Fewer paths, chosen by device, and a warning when an alarm sensor goes silent.
 - **Tell devices apart.** An unfolded device shows its integration, make, model,
   ID, serial number and version, when it was last updated, and a link to its page
   in Home Assistant.
-- **Integrations to copy is a list.** A folded list with a tick box for each
+- **Integrations to be copied is a list.** A folded list with a tick box for each
   integration of your devices, such as Tuya or Zigbee (ZHA), with its number of
   sensors. The integrations that bring Signal K data into Home Assistant
   (`signalk_ha`, `rest`, `template`) are not offered, so the data can no longer

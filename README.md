@@ -103,7 +103,7 @@ connection is down.
 ### Choose sensors and paths
 
 The settings page has three blocks that fold: **A. Shortcut and connection**
-(address, page, token), **B. Sensors** and **C. List of sensors**. The list is in *Server → Plugin Config → Home
+(address, page, token), **B. Sensor integrations into Signal K** and **C. List of sensors**. The list is in *Server → Plugin Config → Home
 Assistant*, in numbered blocks, one for each Home Assistant device, so that what
 a device offers is chosen together: a temperature probe may give its temperature
 and battery but not its humidity, a smart plug its power but not its current.

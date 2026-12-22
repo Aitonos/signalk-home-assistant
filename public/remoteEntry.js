@@ -206,11 +206,12 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
         var on = sensors.filter(isSent).length
         var isOpen = !!filter || !!openDevice[key || 'none']
         var label = number + '. ' + (name || 'Other sensors')
-        var facts = [info.integration && nameOfIntegration(info.integration), [info.manufacturer, info.model].filter(Boolean).join(' '), info.id && 'ID ' + (info.id.length > 12 ? info.id.slice(0, 12) + '…' : info.id), info.serial && 'Serial ' + info.serial, info.version && 'Version ' + info.version].filter(Boolean).join(' · ')
+        var facts = [[info.manufacturer, info.model].filter(Boolean).join(' '), info.id && 'ID ' + (info.id.length > 12 ? info.id.slice(0, 12) + '…' : info.id), info.serial && 'Serial ' + info.serial, info.version && 'Version ' + info.version].filter(Boolean).join(' · ')
         return h('div', { key: key || 'none', className: 'border-bottom py-2' },
           h('div', { className: 'd-flex flex-wrap align-items-baseline gap-2' },
             arrow(isOpen, label, function () { setOpenDevice(function (before) { return Object.assign({}, before, { [key || 'none']: !isOpen }) }) }),
             group('ha-device-' + (key || 'none'), label, sensors.length, on, function (value) { sensors.forEach(function (s) { choose(s, 'send', value) }) }, on > 0),
+            info.integration && h('span', { className: 'badge text-bg-secondary fw-normal', title: 'Where Home Assistant gets this device from' }, nameOfIntegration(info.integration)),
             h('span', { className: 'text-secondary small' }, on + ' of ' + sensors.length + ' sent'),
             info.lastUpdate !== undefined && h('span', { className: 'text-secondary small ms-auto', title: 'When Home Assistant last updated a value of this device. It is not always the last time the device spoke.' }, 'Last update: ' + when(info.lastUpdate))),
           isOpen && h('div', null,
@@ -244,17 +245,17 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
         listed.forEach(function (name) { if (!items.some(function (f) { return f.name === name })) items.push({ name: name, count: 0 }) })
         var isOpen = !!openIntegrations
         return h('div', { className: 'mb-3' },
-          h('div', { className: 'form-label fw-bold' }, 'Integrations to copy'),
+          h('div', { className: 'form-label fw-bold' }, 'Integrations to be copied'),
           h('div', { className: 'd-flex align-items-baseline gap-2' },
-            arrow(isOpen, 'integrations to copy', function () { setOpenIntegrations(!isOpen) }),
+            arrow(isOpen, 'integrations to be copied', function () { setOpenIntegrations(!isOpen) }),
             h('span', null, listed.length ? listed.map(nameOfIntegration).join(', ') : 'None'),
             h('button', { type: 'button', className: 'btn btn-sm btn-link py-0', onClick: function () { setOpenIntegrations(!isOpen) } }, isOpen ? 'Done' : 'Change')),
           isOpen && h('div', { className: 'ps-4' },
-            h('div', { className: 'form-text' }, 'Tick the integrations whose sensors you want in Signal K. The number is how many sensors each has in Home Assistant.'),
+            h('div', { className: 'form-text' }, 'Tick the integrations whose sensors you want in Signal K. The number is how many sensors each has in Home Assistant now.'),
             items.map(function (f) {
               return h('div', { key: f.name, className: 'form-check mb-0' },
                 h('input', { id: 'ha-int-' + f.name, className: 'form-check-input', type: 'checkbox', checked: listed.includes(f.name), onChange: function () { flip(f.name) } }),
-                h('label', { className: 'form-check-label', htmlFor: 'ha-int-' + f.name }, nameOfIntegration(f.name) + (f.count ? ' (' + f.count + ')' : ' (not found in Home Assistant)') +
+                h('label', { className: 'form-check-label', htmlFor: 'ha-int-' + f.name }, nameOfIntegration(f.name) + ' (' + f.count + ')' +
                   (HIDDEN.includes(f.name) && f.count ? '. Untick it if its data comes from Signal K' : '')))
             })))
       }
@@ -273,7 +274,7 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
         }
         var words = filter.toLowerCase()
         var sent = data.sensors.filter(isSent).length
-        var shown = data.sensors.filter(function (s) { return (s.name + ' ' + s.defaultName + ' ' + s.device + ' ' + s.path).toLowerCase().includes(words) })
+        var shown = data.sensors.filter(function (s) { return (s.name + ' ' + s.defaultName + ' ' + s.device + ' ' + s.path + ' ' + nameOfIntegration(((data.devices || {})[s.deviceId] || {}).integration || '')).toLowerCase().includes(words) })
         var devices = {}
         shown.forEach(function (s) { (devices[s.deviceId] = devices[s.deviceId] || []).push(s) })
         var nameOf = function (key) { return devices[key][0].device }
@@ -304,9 +305,9 @@ var signalk_home_assistant = (function () { // eslint-disable-line no-unused-var
           tick('newWindow', 'Open in a new window'),
           tick('watchdog', 'Warn if Home Assistant stops responding', 'The Signal K server does the check. In this check, {host} means the server itself.'),
           settings.watchdog && field('watchdogMinutes', 'Minutes between checks', null, { type: 'number', min: 1 }))),
-        section('sensors', 'B. Sensors', h('div', null,
+        section('sensors', 'B. Sensor integrations into Signal K', h('div', null,
           tick('sensors', 'Copy Home Assistant sensors into Signal K', 'Read only: nothing is sent to any device.'),
-          settings.sensors && (found() || field('integrations', 'Integrations to copy', 'Names separated by commas, such as tuya, zha. Do not add the Signal K integration, or its data would go round in a circle.')))),
+          settings.sensors && (found() || field('integrations', 'Integrations to be copied', 'Names separated by commas, such as tuya, zha. Do not add the Signal K integration, or its data would go round in a circle.')))),
         section('list', 'C. List of sensors', sensorList()),
         saveBar)
     }
